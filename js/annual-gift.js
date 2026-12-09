@@ -235,7 +235,8 @@
     // 保険差益の折れ線(死亡保険金が入力されたときだけ。スケールを壊すほど大きい場合は描かず数字のみ)
     var insLegend = '';
     if (res.benefit > 0) {
-      var profits = rows.map(function (r) { return { k: r.k, v: res.benefit - res.gift * res.recipients * Math.min(r.k, res.payPeriod || rows.length) }; });
+      var premBase = (res.premiumPer != null ? res.premiumPer : res.gift);
+      var profits = rows.map(function (r) { return { k: r.k, v: res.benefit - premBase * res.recipients * Math.min(r.k, res.payPeriod || rows.length) }; });
       var maxProfit = profits.reduce(function (m, p2) { return Math.max(m, p2.v); }, 0);
       if (maxProfit > 0 && maxProfit <= maxV * 3) {
         var scale2 = Math.max(maxV, maxProfit * 1.05);
@@ -342,7 +343,8 @@
         '<tr><td class="lbl">年間贈与額(1人あたり)</td><td>' + man(p.gift) + '(贈与税 ' + man(res.giftTaxPer) + '/人・年)</td></tr>' +
         '<tr><td class="lbl">贈与の開始年</td><td>' + p.startYear + '年(毎年' + p.recipientsLabel + 'へ贈与)</td></tr>' +
         '<tr><td class="lbl">試算した年数</td><td>' + res.rows.length + '年</td></tr>' +
-        (p.benefit > 0 ? '<tr><td class="lbl">想定死亡保険金</td><td>' + man(p.benefit) + '(払込期間' + res.payPeriod + '年・' + res.rows.length + '年時点の保険差益 ' + man(p.benefit - p.gift * res.recipients * Math.min(res.rows.length, res.payPeriod)) + ')</td></tr>' : '') +
+        (p.benefit > 0 ? '<tr><td class="lbl">想定死亡保険金</td><td>' + man(p.benefit) + '(払込期間' + res.payPeriod + '年・' + res.rows.length + '年時点の保険差益 ' + man(p.benefit - (res.premiumPer != null ? res.premiumPer : p.gift) * res.recipients * Math.min(res.rows.length, res.payPeriod)) + ')</td></tr>' : '') +
+        (p.benefit > 0 && res.premiumPer != null && res.premiumPer < p.gift ? '<tr><td class="lbl">手出しゼロの振り分け</td><td>贈与' + fmt(p.gift) + '万円/人＝保険料' + fmt(res.premiumPer) + '万円＋贈与税の納税資金' + fmt(res.giftTaxPer) + '万円</td></tr>' : '') +
         '<tr><td class="lbl">贈与しない場合の相続税</td><td>' + man(res.baseline) + '</td></tr>';
     }
     var tb = $('pTableBody');
@@ -440,15 +442,30 @@
       msg.textContent = '';
     }
     // 保険差益(任意入力。死亡保険金 − 払込保険料の累計)
+    // 有料版では贈与額を「保険料」と「その年の贈与税の納税資金」に自動で振り分け、
+    // 受贈者の手出しゼロを前提に保険料ベースで払込累計を計算する
+    var premiumPer = isPro() ? Math.max(0, p.gift - res.giftTaxPer) : p.gift;
+    res.premiumPer = premiumPer;
     var insEl = $('agInsMsg');
     if (insEl) {
       if (p.benefit > 0) {
         var payP = res.payPeriod;
-        var paidY = p.gift * res.recipients * Math.min(years, payP);
+        var paidY = premiumPer * res.recipients * Math.min(years, payP);
         var profitY = p.benefit - paidY;
         insEl.textContent = '想定死亡保険金 ' + fmt(p.benefit) + '万円の場合、' + years + '年時点の払込保険料累計は ' + fmt(paidY) + '万円' + (payP < years ? '(払込期間' + payP + '年で払済)' : '') + '、保険差益は ' + fmt(profitY) + '万円です。';
       } else {
         insEl.textContent = '';
+      }
+    }
+    // 手出しゼロの振り分け表示(有料版・保険金入力時)
+    var splitEl = $('agSplitMsg');
+    if (splitEl) {
+      if (isPro() && p.benefit > 0 && res.giftTaxPer > 0) {
+        splitEl.innerHTML = '<span class="pro-badge">PRO</span> 受贈者の手出しゼロの振り分け：贈与 ' + fmt(p.gift) + '万円/人 ＝ 保険料 ' + fmt(premiumPer) + '万円 ＋ 贈与税の納税資金 ' + fmt(res.giftTaxPer) + '万円(' + res.recipients + '人分では保険料 ' + fmt(premiumPer * res.recipients) + '万円 ＋ 納税資金 ' + fmt(res.giftTaxPer * res.recipients) + '万円)';
+      } else if (isPro() && p.benefit > 0) {
+        splitEl.innerHTML = '<span class="pro-badge">PRO</span> 贈与 ' + fmt(p.gift) + '万円/人は基礎控除内のため贈与税0円。全額を保険料に充てられます。';
+      } else {
+        splitEl.innerHTML = '';
       }
     }
     if ($('agTableTitle')) $('agTableTitle').textContent = '1〜' + years + '年';
