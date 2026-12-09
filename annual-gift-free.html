@@ -6,8 +6,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<title>保険料贈与プランシミュレーター(無料版) | BizPlan Laboratory</title>
-<meta name="description" content="毎年の贈与を保険料に変える保険料贈与プランの税効果を試算。贈与税+相続税の合計がどれだけ減るかを年ごとに示し、暦年課税と相続時精算課税(有料版)の両方に対応します。" />
+<title>暦年贈与シミュレーター(無料版) | BizPlan Laboratory</title>
+<meta name="description" content="毎年の暦年贈与を続けたとき、贈与税+相続税の合計が贈与しない場合と比べてどれだけ減るかを、25年分の年ごとに試算します。生前贈与加算(経過措置対応)を織り込んだ概算です。" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
@@ -133,7 +133,7 @@
   <section class="hero-pattern relative py-1 sm:py-2">
     <div class="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <h1 class="text-white font-black text-xl sm:text-2xl flex items-center">保険料贈与プランシミュレーター<span class="text-sm font-bold opacity-80 ml-2 whitespace-nowrap">無料版</span><button type="button" class="hero-info-btn" aria-expanded="false">?</button></h1>
+        <h1 class="text-white font-black text-xl sm:text-2xl flex items-center">暦年贈与シミュレーター<span class="text-sm font-bold opacity-80 ml-2 whitespace-nowrap">無料版</span><button type="button" class="hero-info-btn" aria-expanded="false">?</button></h1>
         <p class="hero-io-badge font-brand-en font-black tracking-[0.15em]"><span class="io-glow-in">INPUT</span> <span class="io-sep">/</span> <span class="io-glow-out">OUTPUT</span></p>
         <p class="hero-info-text hidden">毎年の贈与を続けると、相続財産が減るだけでなく、累進課税のため残りの財産にかかる相続税の「割合」も下がります。このツールは、贈与税と相続税の合計が贈与しない場合と比べてどれだけ減るかを、1年目から20年目まで年ごとに計算します。亡くなる前の贈与は相続財産に足し戻されるため(生前贈与加算・最長7年)、効果が大きく伸びるのは加算期間の外に出た分からです。</p>
       </div>
@@ -186,7 +186,6 @@
           </div>
         </div>
         <p id="agMsg" class="text-center text-sm font-bold mt-3" style="color:#0f2a4a"></p>
-        <p id="agInsMsg" class="text-center text-xs font-bold mt-1" style="color:#8a6516"></p>
       </div>
 
       <!-- ===== 入力 ===== -->
@@ -227,7 +226,7 @@
               <input type="text" inputmode="numeric" id="agGift" class="form-input num-input" placeholder="入力例：310" />
             </div>
             <div class="rb-field" id="agGrandField">
-              <label for="agGrand">相続人でない人への贈与<span class="rb-field-unit">人</span><span class="help-tip" tabindex="0">?<span class="help-text">相続や遺贈で財産を取得しないお孫さんなどへの贈与は、生前贈与加算(足し戻し)の対象になりません(18歳以上で特例税率の前提)。ただし、社長が保険料を負担した死亡保険金をお孫さんが受け取る場合などは加算の対象になります。</span></span></label>
+              <label for="agGrand">相続人でない人への贈与<span class="rb-field-unit">人</span><span class="help-tip" tabindex="0">?<span class="help-text">相続や遺贈で財産を取得しないお孫さんなどへの贈与は、生前贈与加算(足し戻し)の対象になりません(18歳以上で特例税率の前提)。ただし、遺贈などでお孫さんが財産を取得する場合は加算の対象になります。</span></span></label>
               <select id="agGrand" class="form-input">
                 <option value="0" selected>0人</option>
                 <option value="1">1人</option>
@@ -240,10 +239,6 @@
             <div class="rb-field">
               <label for="agStartYear">贈与を始める年<span class="rb-field-unit">年</span><span class="help-tip" tabindex="0">?<span class="help-text">生前贈与加算は実際の暦年で判定します。相続が2026年末までは3年分、2027〜2030年は2024年1月1日以後の贈与すべて、2031年以後は7年分(3年より前の部分は子1人あたり合計100万円を控除)を足し戻します。</span></span></label>
               <input type="text" inputmode="numeric" id="agStartYear" value="2026" class="form-input num-input" placeholder="入力例：2026" />
-            </div>
-            <div class="rb-field">
-              <label for="agBenefit">想定死亡保険金<span class="rb-field-unit">万円(任意)</span><span class="help-tip" tabindex="0">?<span class="help-text">贈与した資金を保険料として、子が契約者・受取人となって親に保険をかける前提です(保険料贈与プラン)。入力すると、死亡保険金から払込保険料の累計(年間贈与額×人数×年数)を差し引いた「保険差益」をあわせて表示します。受取時の一時所得課税は考慮しない概算です。</span></span></label>
-              <input type="text" inputmode="numeric" id="agBenefit" class="form-input num-input" placeholder="入力例：5,000" />
             </div>
           </div>
         </div>
@@ -273,8 +268,8 @@
         <div class="mt-4 text-xs text-gray-500 leading-relaxed space-y-1">
           <p class="font-bold text-gray-600">前提・ご注意</p>
           <p>・現金・預金の贈与を前提とし、運用益・生活費・物価の変動は考えない概算です。毎年の贈与はその年の中で行い、相続はその年の年末に発生したと仮定しています。</p>
-          <p>・死亡保険金・死亡退職金の非課税枠、小規模宅地等の特例、配偶者の税額軽減以外の税額控除は考慮していません。</p>
-          <p>・配偶者ありの場合は一次相続のみの試算です(配偶者が取得した財産は二次相続で改めて相続税の対象になります)。二次相続まで含めた試算は、今後の有料プランで提供予定です。</p>
+          <p>・小規模宅地等の特例など各種の特例や、配偶者の税額軽減以外の税額控除は考慮していません。</p>
+          <p>・配偶者ありの場合は一次相続のみの試算です(配偶者が取得した財産は二次相続で改めて相続税の対象になります)。</p>
           <p>・生前贈与加算の対象は、相続や遺贈で財産を取得する人への暦年贈与です。贈与税は18歳以上の子・孫への特例税率で計算しています。</p>
           <p>・何年分もの贈与を先に約束すると「定期金に関する権利」の贈与とみなされるおそれがあります。贈与はその年ごとに決めることが大切です。</p>
           <p>・本シミュレーションは、令和8年(2026年)12月時点で施行されている税制および一般的な税務の取扱いに基づき、一定の前提条件のもとで概算額を試算するものです。税制は今後の改正等により変更される場合があり、試算結果は実際の税額・金額と異なることがあります。当社は、試算結果の正確性・完全性を保証するものではなく、本シミュレーションは情報の提供を目的とするものであって、特定の商品のご案内・勧誘や、税務・法務に関する助言を行うものではありません。個別の取扱いおよび具体的な税務上のご判断については、必ず顧問税理士等の専門家または所轄の税務署にご確認ください。なお、本シミュレーションのご利用により生じたいかなる損害につきましても、当社は責任を負いかねます。</p>
@@ -314,7 +309,7 @@
       <span class="print-ic">
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 12v8H4v-8M2 7h20v5H2zM12 7v13M12 7s-2-5-5-5-3 5 5 5M12 7s2-5 5-5 3 5-5 5"/></svg>
       </span>
-      保険料贈与プラン シミュレーション
+      暦年贈与シミュレーション
     </h1>
     <div class="print-meta">作成日: <span id="pDate"></span></div>
   </div>
@@ -334,7 +329,7 @@
   <div class="print-keymsg">贈与で相続財産が減ると、累進課税のため残りの財産にかかる相続税の割合も下がります。足し戻し(最長7年)の外に出た分から、効果は年々大きくなります。</div>
 
   <div class="print-foot">
-    <p>現金・預金の贈与を前提とした概算です。死亡保険金等の非課税枠・小規模宅地等の特例・配偶者の税額軽減以外の税額控除は考慮していません。配偶者ありの場合は一次相続のみの試算です。贈与はその年ごとに決めてください(定期金に関する権利とみなされるおそれがあるため)。</p>
+    <p>現金・預金の贈与を前提とした概算です。小規模宅地等の特例など各種の特例・配偶者の税額軽減以外の税額控除は考慮していません。配偶者ありの場合は一次相続のみの試算です。贈与はその年ごとに決めてください(定期金に関する権利とみなされるおそれがあるため)。</p>
     <p>本シミュレーションは、令和8年(2026年)12月時点で施行されている税制および一般的な税務の取扱いに基づき、一定の前提条件のもとで概算額を試算するものです。税制は今後の改正等により変更される場合があり、試算結果は実際の税額・金額と異なることがあります。当社は、試算結果の正確性・完全性を保証するものではなく、本シミュレーションは情報の提供を目的とするものであって、特定の商品のご案内・勧誘や、税務・法務に関する助言を行うものではありません。個別の取扱いおよび具体的な税務上のご判断については、必ず顧問税理士等の専門家または所轄の税務署にご確認ください。なお、本シミュレーションのご利用により生じたいかなる損害につきましても、当社は責任を負いかねます。</p>
     <p class="cr">&copy; 2026 TK&amp;Company Inc. All rights reserved.</p>
   </div>
@@ -343,6 +338,6 @@
 <script src="js/menu.js?v=20260803a"></script>
 <script src="js/number-format.js?v=20260826a"></script>
 <script src="js/data-backup.js?v=20260827a"></script>
-<script src="js/annual-gift.js?v=20261209n"></script>
+<script src="js/annual-gift.js?v=20261209o"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var FREE_YEARS = 20; // 無料版の年数(固定)
+  var FREE_YEARS = 25; // 無料版の年数(固定)
   var MAX_YEARS = 50;  // 有料版は1年単位で最大50年
 
   // 有料版/無料版(このページはトライアルのため切替ボタンで両方試せる)
@@ -551,7 +551,8 @@
     res.payPeriod = payYears(years);
 
     // 統計カードは選択した年数に追従(中間年と最終年)
-    var midYear = Math.max(1, Math.round(years / 2));
+    // 中間のカードは切りのよい年(10年以上なら5年刻み。25年→10年、30年→15年)
+    var midYear = years >= 10 ? Math.max(5, Math.floor(years / 2 / 5) * 5) : Math.max(1, Math.round(years / 2));
     var rMid = res.rows[midYear - 1], rLast = res.rows[res.rows.length - 1];
     var setBig = function (id, r) {
       $(id).innerHTML = (r && !r.exhausted) ? fmt(r.diff) + '<span class="unit">万円</span>' : '—';
