@@ -137,14 +137,13 @@
     renderChartDiff(res);
   }
 
-  // ---- 描画の共通部品(配色はdatavizバリデータ検証済み: #8a4070 / #2e5e9e / #a8434f) ----
+  // ---- 描画の共通部品(配色はdatavizバリデータ検証済み: #8a4070 / #a07518) ----
   var INK = '#1f2937';       // 数値ラベル(テキストはテキスト色で。系列色を使わない)
   var AXIS = '#8a94a3';      // 軸・目盛りの文字
   var GRID = '#f0f2f5';      // グリッド線(控えめに)
   var ZERO = '#d7dbe1';      // ゼロ線
-  var PLUM = '#8a4070';      // 税額差の棒
-  var NAVY = '#2e5e9e';      // 税の合計の棒
-  var WINE = '#a8434f';      // 基準線(贈与しない場合)
+  var PLUM = '#8a4070';      // 棒(税額差・税の合計ともシリーズ色のプラムで統一)
+  var GOLD = '#a07518';      // 基準線(贈与しない場合の相続税)
 
   // 上角だけ丸い棒(ベースラインに接地)
   function barPath(x, y, w, h, fill, stroke, tip) {
@@ -226,7 +225,7 @@
       var x = padL + step * (r.k - 1) + (step - bw) / 2;
       var y = padT + innerH - h;
       var tip = r.k + '年目(' + r.deathYear + ')　税の合計 ' + man(r.total) + '(贈与しない場合との差 ' + man(r.diff) + ')';
-      s += barPath(x, y, bw, h, NAVY, null, tip);
+      s += barPath(x, y, bw, h, PLUM, null, tip);
       if (r.k % 5 === 0 || r.k === 1) {
         s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 7).toFixed(1) + '" font-size="11" font-weight="bold" fill="' + INK + '" text-anchor="middle">' + fmt(r.total) + '</text>';
         s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (padT + innerH + 16) + '" font-size="11" fill="#5a6472" text-anchor="middle">' + r.k + '年</text>';
@@ -234,11 +233,11 @@
     });
     // 贈与しない場合の相続税(水平の点線)
     var by = padT + innerH - innerH * (res.baseline / maxV);
-    s += '<line x1="' + padL + '" y1="' + by.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + by.toFixed(1) + '" stroke="' + WINE + '" stroke-width="1.5" stroke-dasharray="5 4"/>';
-    s += '<text x="' + (W - padR) + '" y="' + (by - 7).toFixed(1) + '" font-size="11.5" font-weight="bold" fill="' + WINE + '" text-anchor="end">贈与しない場合の相続税 ' + fmt(res.baseline) + '万円</text>';
+    s += '<line x1="' + padL + '" y1="' + by.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + by.toFixed(1) + '" stroke="' + GOLD + '" stroke-width="1.5" stroke-dasharray="5 4"/>';
+    s += '<text x="' + (W - padR) + '" y="' + (by - 7).toFixed(1) + '" font-size="11.5" font-weight="bold" fill="' + GOLD + '" text-anchor="end">贈与しない場合の相続税 ' + fmt(res.baseline) + '万円</text>';
     s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 6) + '" font-size="11" fill="' + AXIS + '" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto" role="img" aria-label="税の合計の推移">' + s + '</svg>' +
-      '<p class="text-[11px] text-gray-500 mt-1"><span style="display:inline-block;width:10px;height:10px;background:' + NAVY + ';border-radius:2px;vertical-align:-1px"></span> 贈与した場合の税の合計(贈与税の累計＋相続税)　<span style="color:' + WINE + ';font-weight:bold">- - -</span> 贈与しない場合の相続税。点線との開きが、贈与で減った税額です。</p>';
+      '<p class="text-[11px] text-gray-500 mt-1"><span style="display:inline-block;width:10px;height:10px;background:' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 贈与した場合の税の合計(贈与税の累計＋相続税)　<span style="color:' + GOLD + ';font-weight:bold">- - -</span> 贈与しない場合の相続税。点線との開きが、贈与で減った税額です。</p>';
   }
 
   // ---- 年次テーブル ----
