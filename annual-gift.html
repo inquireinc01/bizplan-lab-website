@@ -250,6 +250,10 @@
               <label for="agBenefit">想定死亡保険金<span class="rb-field-unit">万円(任意)</span><span class="help-tip" tabindex="0">?<span class="help-text">贈与した資金を保険料として、子が契約者・受取人となって親に保険をかける前提です(保険料贈与プラン)。入力すると、死亡保険金から払込保険料の累計(年間贈与額×人数×年数)を差し引いた「保険差益」をあわせて表示します。受取時の一時所得課税は考慮しない概算です。</span></span></label>
               <input type="text" inputmode="numeric" id="agBenefit" class="form-input num-input" placeholder="入力例：5,000" />
             </div>
+            <div class="rb-field" id="agPayYearsField">
+              <label for="agPayYears">保険料の払込期間<span class="rb-field-unit">年</span><span class="pro-badge">PRO</span><span class="help-tip" tabindex="0">?<span class="help-text">短期払いの契約では、払込期間が終わると保険料の支払いは止まります(保険差益の払込累計もそこで頭打ちになります)。無料版は全期間払い(試算年数と同じ)の前提です。</span></span></label>
+              <select id="agPayYears" class="form-input"></select>
+            </div>
           </div>
         </div>
         </form>
@@ -358,6 +362,6 @@
 <script src="js/menu.js?v=20260803a"></script>
 <script src="js/number-format.js?v=20260826a"></script>
 <script src="js/data-backup.js?v=20260827a"></script>
-<script src="js/annual-gift.js?v=20261209g"></script>
+<script src="js/annual-gift.js?v=20261209h"></script>
 </body>
 </html>

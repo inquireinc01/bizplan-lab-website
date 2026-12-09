@@ -22,6 +22,14 @@
     var v = el ? parseInt(el.value, 10) : FREE_YEARS;
     return (v >= 1 && v <= MAX_YEARS) ? v : FREE_YEARS;
   }
+  // 保険料の払込期間(短期払い対応。無料版と「全期間」選択時は試算年数と同じ)
+  function payYears(years) {
+    if (!isPro()) return years;
+    var el = document.getElementById('agPayYears');
+    if (!el || el.value === 'all') return years;
+    var v = parseInt(el.value, 10);
+    return (v >= 1 && v <= MAX_YEARS) ? v : years;
+  }
 
   function $(id) { return document.getElementById(id); }
   function nval(id) {
@@ -227,7 +235,7 @@
     // 保険差益の折れ線(死亡保険金が入力されたときだけ。スケールを壊すほど大きい場合は描かず数字のみ)
     var insLegend = '';
     if (res.benefit > 0) {
-      var profits = rows.map(function (r) { return { k: r.k, v: res.benefit - res.gift * res.recipients * r.k }; });
+      var profits = rows.map(function (r) { return { k: r.k, v: res.benefit - res.gift * res.recipients * Math.min(r.k, res.payPeriod || rows.length) }; });
       var maxProfit = profits.reduce(function (m, p2) { return Math.max(m, p2.v); }, 0);
       if (maxProfit > 0 && maxProfit <= maxV * 3) {
         var scale2 = Math.max(maxV, maxProfit * 1.05);
@@ -334,7 +342,7 @@
         '<tr><td class="lbl">年間贈与額(1人あたり)</td><td>' + man(p.gift) + '(贈与税 ' + man(res.giftTaxPer) + '/人・年)</td></tr>' +
         '<tr><td class="lbl">贈与の開始年</td><td>' + p.startYear + '年(毎年' + p.recipientsLabel + 'へ贈与)</td></tr>' +
         '<tr><td class="lbl">試算した年数</td><td>' + res.rows.length + '年</td></tr>' +
-        (p.benefit > 0 ? '<tr><td class="lbl">想定死亡保険金</td><td>' + man(p.benefit) + '(' + res.rows.length + '年時点の保険差益 ' + man(p.benefit - p.gift * res.recipients * res.rows.length) + ')</td></tr>' : '') +
+        (p.benefit > 0 ? '<tr><td class="lbl">想定死亡保険金</td><td>' + man(p.benefit) + '(払込期間' + res.payPeriod + '年・' + res.rows.length + '年時点の保険差益 ' + man(p.benefit - p.gift * res.recipients * Math.min(res.rows.length, res.payPeriod)) + ')</td></tr>' : '') +
         '<tr><td class="lbl">贈与しない場合の相続税</td><td>' + man(res.baseline) + '</td></tr>';
     }
     var tb = $('pTableBody');
@@ -411,6 +419,7 @@
     res.startYear = p.startYear;
     res.gift = p.gift;
     res.benefit = p.benefit;
+    res.payPeriod = payYears(years);
 
     // 統計カードは選択した年数に追従(中間年と最終年)
     var midYear = Math.max(1, Math.round(years / 2));
@@ -434,9 +443,10 @@
     var insEl = $('agInsMsg');
     if (insEl) {
       if (p.benefit > 0) {
-        var paidY = p.gift * res.recipients * years;
+        var payP = res.payPeriod;
+        var paidY = p.gift * res.recipients * Math.min(years, payP);
         var profitY = p.benefit - paidY;
-        insEl.textContent = '想定死亡保険金 ' + fmt(p.benefit) + '万円の場合、' + years + '年時点の払込保険料累計は ' + fmt(paidY) + '万円、保険差益は ' + fmt(profitY) + '万円です。';
+        insEl.textContent = '想定死亡保険金 ' + fmt(p.benefit) + '万円の場合、' + years + '年時点の払込保険料累計は ' + fmt(paidY) + '万円' + (payP < years ? '(払込期間' + payP + '年で払済)' : '') + '、保険差益は ' + fmt(profitY) + '万円です。';
       } else {
         insEl.textContent = '';
       }
@@ -480,9 +490,13 @@
     if (diffTab) diffTab.classList.toggle('pro-locked', !isPro());
     var yf = $('agYearsField');
     if (yf) yf.classList.toggle('pro-locked', !isPro());
+    var pf = $('agPayYearsField');
+    if (pf) pf.classList.toggle('pro-locked', !isPro());
     if (!isPro()) {
       var ysEl = $('agYears');
       if (ysEl) ysEl.value = String(FREE_YEARS);
+      var pyEl = $('agPayYears');
+      if (pyEl) pyEl.value = 'all';
       if (chartMode === 'diff') { chartMode = 'total'; try { localStorage.setItem(MODE_KEY, 'total'); } catch (e) {} }
     }
   }
@@ -497,6 +511,17 @@
         op.value = String(yy); op.textContent = yy + '年';
         if (yy === FREE_YEARS) op.selected = true;
         ysEl.appendChild(op);
+      }
+    }
+    var pyEl = $('agPayYears');
+    if (pyEl && !pyEl.options.length) {
+      var opAll = document.createElement('option');
+      opAll.value = 'all'; opAll.textContent = '全期間(試算年数と同じ)'; opAll.selected = true;
+      pyEl.appendChild(opAll);
+      for (var pp = 1; pp <= MAX_YEARS; pp++) {
+        var op2 = document.createElement('option');
+        op2.value = String(pp); op2.textContent = pp + '年で払済';
+        pyEl.appendChild(op2);
       }
     }
     restore();
