@@ -13,6 +13,12 @@
 <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="css/style.css?v=2026082953" />
+<style>
+/* グラフ表示の切替タブ */
+.ag-tab{font-size:12px;font-weight:bold;color:#5a6472;background:#fff;border:1.5px solid #c9ced6;border-radius:9999px;padding:6px 16px;cursor:pointer;transition:background .2s ease,color .2s ease,border-color .2s ease}
+.ag-tab:hover{border-color:#7a3b63;color:#7a3b63}
+.ag-tab.active{background:#7a3b63;border-color:#7a3b63;color:#fff}
+</style>
 </head>
 <body class="bg-white text-[#2b2f36]">
 
@@ -151,7 +157,11 @@
 
       <!-- ===== 結果(入力に連動して描き替わる) ===== -->
       <div class="rb-main">
-        <p class="rb-headline-lead">贈与を続けた年数ごとの「税額差」<span class="help-tip" tabindex="0">?<span class="help-text">税額差＝贈与しない場合の相続税 −（贈与した場合の贈与税の累計＋相続税）。その年の年末に相続が発生したと仮定して計算します。亡くなる前の贈与(最長7年)は相続財産に足し戻されるため、効果が大きく伸びるのは加算期間の外に出た分からです。</span></span></p>
+        <p class="rb-headline-lead"><span id="agChartTitle">贈与を続けた年数ごとの「税額差」</span><span class="help-tip" tabindex="0">?<span class="help-text">税額差＝贈与しない場合の相続税 −（贈与した場合の贈与税の累計＋相続税）。その年の年末に相続が発生したと仮定して計算します。亡くなる前の贈与(最長7年)は相続財産に足し戻されるため、効果が大きく伸びるのは加算期間の外に出た分からです。「税の合計で見る」では、贈与した場合の税の合計が、贈与しない場合の相続税(赤の点線)からどれだけ下がっていくかを示します。</span></span></p>
+        <div class="flex justify-center gap-2 mt-2" id="agChartTabs">
+          <button type="button" data-mode="diff" class="ag-tab active">税額差で見る</button>
+          <button type="button" data-mode="total" class="ag-tab">税の合計で見る</button>
+        </div>
         <div id="agChart" class="mt-2"></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
           <div class="rounded-lg bg-[#f4f7fa] border border-gray-200 px-4 py-3 text-center">
@@ -329,6 +339,6 @@
 <script src="js/menu.js?v=20260803a"></script>
 <script src="js/number-format.js?v=20260826a"></script>
 <script src="js/data-backup.js?v=20260827a"></script>
-<script src="js/annual-gift.js?v=20261209a"></script>
+<script src="js/annual-gift.js?v=20261209b"></script>
 </body>
 </html>

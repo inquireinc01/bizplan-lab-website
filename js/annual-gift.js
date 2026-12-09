@@ -112,8 +112,33 @@
     return { baseline: baseline, giftTaxPer: gTaxPer, recipients: recipients, rows: rows };
   }
 
-  // ---- グラフ(税額差の推移・縦棒) ----
+  // ---- グラフ(「税額差」と「税の合計」を切り替え表示) ----
+  var MODE_KEY = 'bpl_annualgift_chartmode';
+  var chartMode = 'diff';
+  try { if (localStorage.getItem(MODE_KEY) === 'total') chartMode = 'total'; } catch (e) {}
+  var lastRes = null;
+
+  function updateChartTabs() {
+    document.querySelectorAll('#agChartTabs .ag-tab').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-mode') === chartMode);
+    });
+    var title = $('agChartTitle');
+    if (title) {
+      title.textContent = chartMode === 'total'
+        ? '贈与を続けた年数ごとの「税の合計」(贈与しない場合との比較)'
+        : '贈与を続けた年数ごとの「税額差」';
+    }
+  }
+
   function renderChart(res) {
+    lastRes = res;
+    updateChartTabs();
+    if (chartMode === 'total') { renderChartTotal(res); return; }
+    renderChartDiff(res);
+  }
+
+  // 表示1: 税額差(贈与しない場合との差。年数とともに増えていく)
+  function renderChartDiff(res) {
     var box = $('agChart');
     if (!box) return;
     var rows = res.rows.filter(function (r) { return !r.exhausted; });
@@ -152,6 +177,49 @@
     s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 6) + '" font-size="11" fill="#8a94a3" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto" role="img" aria-label="税額差の推移">' + s + '</svg>' +
       '<p class="text-[11px] text-gray-500 mt-1">棒の色: <span style="color:#c5a3b8">■</span> 贈与の全部または一部が生前贈与加算で足し戻される年　<span style="color:#7a3b63">■</span> 加算期間の外に出た贈与がある年(効果の伸びが大きくなる)</p>';
+  }
+
+  // 表示2: 税の合計(贈与税の累計+相続税。年数とともに減っていく)と、贈与しない場合の相続税(赤の点線)
+  function renderChartTotal(res) {
+    var box = $('agChart');
+    if (!box) return;
+    var rows = res.rows.filter(function (r) { return !r.exhausted; });
+    if (!rows.length) { box.innerHTML = ''; return; }
+    var W = 760, H = 320, padL = 70, padR = 16, padT = 30, padB = 44;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var maxV = res.baseline;
+    rows.forEach(function (r) { maxV = Math.max(maxV, r.total); });
+    if (maxV <= 0) maxV = 1;
+    maxV *= 1.1; // 基準線のラベルぶん上に余白を取る
+    var step = innerW / YEARS;
+    var bw = Math.min(26, step * 0.62);
+    var s = '';
+    // 目盛り(万円)
+    var ticks = 4;
+    for (var t = 0; t <= ticks; t++) {
+      var v = maxV / ticks * t;
+      var y = padT + innerH - innerH * (v / maxV);
+      s += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#c9ced6' : '#eceff3') + '" stroke-width="1"/>';
+      s += '<text x="' + (padL - 8) + '" y="' + (y + 4).toFixed(1) + '" font-size="11" fill="#8a94a3" text-anchor="end">' + fmt(v) + '</text>';
+    }
+    // 棒(贈与した場合の税の合計)
+    rows.forEach(function (r) {
+      var h = innerH * (r.total / maxV);
+      var x = padL + step * (r.k - 1) + (step - bw) / 2;
+      var y = padT + innerH - h;
+      s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, h).toFixed(1) + '" rx="2" fill="#3b6ea5"/>';
+      if (r.k % 5 === 0 || r.k === 1) {
+        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" font-size="11" font-weight="bold" fill="#2d5580" text-anchor="middle">' + fmt(r.total) + '</text>';
+        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (padT + innerH + 16) + '" font-size="11" fill="#5a6472" text-anchor="middle">' + r.k + '年</text>';
+      }
+    });
+    // 贈与しない場合の相続税(水平の点線)
+    var by = padT + innerH - innerH * (res.baseline / maxV);
+    s += '<line x1="' + padL + '" y1="' + by.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + by.toFixed(1) + '" stroke="#b43d3d" stroke-width="1.5" stroke-dasharray="6 4"/>';
+    s += '<text x="' + (W - padR) + '" y="' + (by - 7).toFixed(1) + '" font-size="11.5" font-weight="bold" fill="#b43d3d" text-anchor="end">贈与しない場合の相続税 ' + fmt(res.baseline) + '万円</text>';
+    s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 6) + '" font-size="11" fill="#8a94a3" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
+    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto" role="img" aria-label="税の合計の推移">' + s + '</svg>' +
+      '<p class="text-[11px] text-gray-500 mt-1"><span style="color:#3b6ea5">■</span> 贈与した場合の税の合計(贈与税の累計＋相続税)　<span style="color:#b43d3d">- - -</span> 贈与しない場合の相続税。点線との差が、贈与で減った税額です。</p>';
   }
 
   // ---- 年次テーブル ----
@@ -335,6 +403,16 @@
         recalc();
       });
     }
+    // グラフ表示の切替(税額差/税の合計)
+    document.querySelectorAll('#agChartTabs .ag-tab').forEach(function (b) {
+      b.addEventListener('click', function () {
+        chartMode = b.getAttribute('data-mode') === 'total' ? 'total' : 'diff';
+        try { localStorage.setItem(MODE_KEY, chartMode); } catch (e) {}
+        updateChartTabs();
+        if (lastRes) renderChart(lastRes);
+      });
+    });
+    updateChartTabs();
     // PDF
     document.querySelectorAll('.js-pdf-btn').forEach(function (b) {
       b.addEventListener('click', function () { recalc(); window.print(); });
