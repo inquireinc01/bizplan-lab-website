@@ -8,7 +8,20 @@
 (function () {
   'use strict';
 
-  var YEARS = 20; // 表示する年数(固定)
+  var FREE_YEARS = 20; // 無料版の年数(固定)
+  var MAX_YEARS = 50;  // 有料版は1年単位で最大50年
+
+  // 有料版/無料版(このページはトライアルのため切替ボタンで両方試せる)
+  var PLAN_KEY = 'bpl_annualgift_plan';
+  var planMode = 'free';
+  try { if (localStorage.getItem(PLAN_KEY) === 'pro') planMode = 'pro'; } catch (e) {}
+  function isPro() { return planMode === 'pro'; }
+  function simYears() {
+    if (!isPro()) return FREE_YEARS;
+    var el = document.getElementById('agYears');
+    var v = el ? parseInt(el.value, 10) : FREE_YEARS;
+    return (v >= 1 && v <= MAX_YEARS) ? v : FREE_YEARS;
+  }
 
   function $(id) { return document.getElementById(id); }
   function nval(id) {
@@ -86,12 +99,13 @@
   }
 
   // ---- 全体計算。rows[k-1]に各年の結果を入れる ----
-  function compute(p) {
+  function compute(p, years) {
+    years = years || FREE_YEARS;
     var gTaxPer = giftTaxPerPerson(p.gift);
     var recipients = p.children + p.grand;
     var baseline = childrenInhTax(p.asset, p.spouse, p.children);
     var rows = [];
-    for (var k = 1; k <= YEARS; k++) {
+    for (var k = 1; k <= years; k++) {
       var outflow = p.gift * recipients * k;
       if (outflow > p.asset) { rows.push({ k: k, exhausted: true }); continue; }
       var remain = p.asset - outflow;
@@ -114,8 +128,9 @@
 
   // ---- グラフ(「税額差」と「税の合計」を切り替え表示) ----
   var MODE_KEY = 'bpl_annualgift_chartmode';
-  var chartMode = 'diff';
-  try { if (localStorage.getItem(MODE_KEY) === 'total') chartMode = 'total'; } catch (e) {}
+  var chartMode = 'total'; // 既定は「税の合計で見る」(税額差ビューは有料版の機能)
+  try { if (localStorage.getItem(MODE_KEY) === 'diff') chartMode = 'diff'; } catch (e) {}
+  if (!isPro()) chartMode = 'total';
   var lastRes = null;
 
   function updateChartTabs() {
@@ -189,7 +204,8 @@
     var maxV = 0;
     rows.forEach(function (r) { maxV = Math.max(maxV, r.diff); });
     if (maxV <= 0) maxV = 1;
-    var step = innerW / YEARS;
+    var yrs = res.rows.length;
+    var step = innerW / yrs;
     var bw = Math.min(26, step * 0.62);
     var s = gridLines(env, maxV, padL, padT, innerW, innerH, W, padR);
     rows.forEach(function (r) {
@@ -203,14 +219,46 @@
       s += outside
         ? barPath(x, y, bw, h, PLUM, null, tip, 0, env.minH)
         : barPath(x, y, bw, h, '#ffffff', PLUM, tip, env.stroke, env.minH);
-      if (r.k % 5 === 0 || r.k === 1) {
+      if (r.k % 5 === 0 || r.k === 1 || r.k === yrs) {
         s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - env.fs * 0.6 - 2).toFixed(1) + '" font-size="' + env.fs + '" font-weight="bold" fill="' + INK + '" text-anchor="middle">' + fmt(r.diff) + '</text>';
         s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (padT + innerH + env.fs + 6) + '" font-size="' + env.fs + '" fill="#5a6472" text-anchor="middle">' + r.k + '年</text>';
       }
     });
+    // 保険差益の折れ線(死亡保険金が入力されたときだけ。スケールを壊すほど大きい場合は描かず数字のみ)
+    var insLegend = '';
+    if (res.benefit > 0) {
+      var profits = rows.map(function (r) { return { k: r.k, v: res.benefit - res.gift * res.recipients * r.k }; });
+      var maxProfit = profits.reduce(function (m, p2) { return Math.max(m, p2.v); }, 0);
+      if (maxProfit > 0 && maxProfit <= maxV * 3) {
+        var scale2 = Math.max(maxV, maxProfit * 1.05);
+        // スケールを引き直すため、既存の棒と同じmaxVを保ちたい → maxProfitがmaxV以下ならそのまま、超えるなら線だけ上限で頭打ちにせず再スケールはしない(棒の読み取り優先)。
+        var pts = [];
+        profits.forEach(function (p2) {
+          if (p2.v < 0) return;
+          var px = padL + step * (p2.k - 1) + step / 2;
+          var py = padT + innerH - innerH * Math.min(p2.v, maxV) / maxV;
+          pts.push(px.toFixed(1) + ',' + py.toFixed(1));
+        });
+        if (pts.length > 1) {
+          s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + GOLD + '" stroke-width="' + (env.stroke < 2 ? 2 : 3) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+          profits.forEach(function (p2) {
+            if (p2.v < 0) return;
+            if (p2.k === 1 || p2.k % 10 === 0 || p2.k === yrs) {
+              var lx = padL + step * (p2.k - 1) + step / 2;
+              var ly = padT + innerH - innerH * Math.min(p2.v, maxV) / maxV;
+              s += '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="' + (env.stroke < 2 ? 3.5 : 5) + '" fill="#fff" stroke="' + GOLD + '" stroke-width="2"/>';
+              s += '<text x="' + lx.toFixed(1) + '" y="' + (ly - env.fs * 0.8).toFixed(1) + '" font-size="' + env.fsSmall + '" font-weight="bold" fill="#8a6516" text-anchor="middle">' + fmt(p2.v) + '</text>';
+            }
+          });
+          insLegend = '　<span style="color:' + GOLD + ';font-weight:bold">―○―</span> 保険差益(死亡保険金−払込保険料の累計)';
+        }
+      } else if (maxProfit > 0) {
+        insLegend = '　<span style="color:#8a6516">※死亡保険金が大きいためグラフには重ねず、保険差益は上の数字で表記しています</span>';
+      }
+    }
     s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 8) + '" font-size="' + env.fsSmall + '" fill="' + AXIS + '" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto" role="img" aria-label="税額差の推移">' + s + '</svg>' +
-      '<p class="text-[11px] text-gray-500 mt-1"><span style="display:inline-block;width:10px;height:10px;border:1.5px solid ' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 贈与の全部が足し戻される年(枠のみ)　<span style="display:inline-block;width:10px;height:10px;background:' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 加算期間の外に出た贈与がある年 — ここから効果が伸びる</p>';
+      '<p class="text-[11px] text-gray-500 mt-1"><span style="display:inline-block;width:10px;height:10px;border:1.5px solid ' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 贈与の全部が足し戻される年(枠のみ)　<span style="display:inline-block;width:10px;height:10px;background:' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 加算期間の外に出た贈与がある年 — ここから効果が伸びる' + insLegend + '</p>';
   }
 
   // 表示2: 税の合計(贈与税の累計+相続税。年数とともに減っていく)と、贈与しない場合の相続税(赤の点線)
@@ -226,7 +274,8 @@
     rows.forEach(function (r) { maxV = Math.max(maxV, r.total); });
     if (maxV <= 0) maxV = 1;
     maxV *= 1.1; // 基準線のラベルぶん上に余白を取る
-    var step = innerW / YEARS;
+    var yrs = res.rows.length;
+    var step = innerW / yrs;
     var bw = Math.min(26, step * 0.62);
     var s = gridLines(env, maxV, padL, padT, innerW, innerH, W, padR);
     // 棒(贈与した場合の税の合計)
@@ -236,7 +285,7 @@
       var y = padT + innerH - h;
       var tip = r.k + '年目(' + r.deathYear + ')　税の合計 ' + man(r.total) + '(贈与しない場合との差 ' + man(r.diff) + ')';
       s += barPath(x, y, bw, h, PLUM, null, tip, 0, env.minH);
-      if (r.k % 5 === 0 || r.k === 1) {
+      if (r.k % 5 === 0 || r.k === 1 || r.k === yrs) {
         s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - env.fs * 0.6 - 2).toFixed(1) + '" font-size="' + env.fs + '" font-weight="bold" fill="' + INK + '" text-anchor="middle">' + fmt(r.total) + '</text>';
         s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (padT + innerH + env.fs + 6) + '" font-size="' + env.fs + '" fill="#5a6472" text-anchor="middle">' + r.k + '年</text>';
       }
@@ -284,6 +333,8 @@
         '<tr><td class="lbl">家族構成</td><td>配偶者' + (p.spouse ? 'あり' : 'なし') + '・子' + p.children + '人' + (p.grand > 0 ? '・相続人でない受贈者' + p.grand + '人' : '') + '</td></tr>' +
         '<tr><td class="lbl">年間贈与額(1人あたり)</td><td>' + man(p.gift) + '(贈与税 ' + man(res.giftTaxPer) + '/人・年)</td></tr>' +
         '<tr><td class="lbl">贈与の開始年</td><td>' + p.startYear + '年(毎年' + p.recipientsLabel + 'へ贈与)</td></tr>' +
+        '<tr><td class="lbl">試算した年数</td><td>' + res.rows.length + '年</td></tr>' +
+        (p.benefit > 0 ? '<tr><td class="lbl">想定死亡保険金</td><td>' + man(p.benefit) + '(' + res.rows.length + '年時点の保険差益 ' + man(p.benefit - p.gift * res.recipients * res.rows.length) + ')</td></tr>' : '') +
         '<tr><td class="lbl">贈与しない場合の相続税</td><td>' + man(res.baseline) + '</td></tr>';
     }
     var tb = $('pTableBody');
@@ -340,6 +391,7 @@
       msg.style.color = '#b43d3d';
       $('agChart').innerHTML = '';
       $('agTableBody').innerHTML = '';
+      if ($('agInsMsg')) $('agInsMsg').textContent = '';
       stats.forEach(function (id) { $(id).textContent = '-'; });
       persist();
       return;
@@ -350,13 +402,17 @@
       children: parseInt($('agChildren').value, 10),
       grand: parseInt($('agGrand').value, 10),
       gift: Math.min(Math.abs(nval('agGift')), 99999),
-      startYear: Math.min(Math.max(Math.round(nval('agStartYear')), 2024), 2100)
+      startYear: Math.min(Math.max(Math.round(nval('agStartYear')), 2024), 2100),
+      benefit: (function () { var b = nval('agBenefit'); return isNaN(b) ? 0 : Math.min(Math.abs(b), 9999999); })()
     };
     p.recipientsLabel = '子' + p.children + '人' + (p.grand > 0 ? '+相続人でない' + p.grand + '人' : '');
-    var res = compute(p);
+    var years = simYears();
+    var res = compute(p, years);
     res.startYear = p.startYear;
+    res.gift = p.gift;
+    res.benefit = p.benefit;
 
-    var r10 = res.rows[9], r20 = res.rows[19];
+    var r10 = res.rows[9], r20 = res.rows[19], rLast = res.rows[res.rows.length - 1];
     var setBig = function (id, r) {
       $(id).innerHTML = (r && !r.exhausted) ? fmt(r.diff) + '<span class="unit">万円</span>' : '—';
     };
@@ -364,12 +420,24 @@
     setBig('agStat20', r20);
     $('agStatBase').innerHTML = fmt(res.baseline) + '<span class="unit">万円</span>';
 
-    if (r20 && !r20.exhausted && r20.diff > 0) {
-      msg.textContent = '毎年' + fmt(p.gift) + '万円 × ' + res.recipients + '人の贈与を20年続けると、贈与税と相続税の合計は ' + man(r20.diff) + ' 少なくなります。';
+    if (rLast && !rLast.exhausted && rLast.diff > 0) {
+      msg.textContent = '毎年' + fmt(p.gift) + '万円 × ' + res.recipients + '人の贈与を' + years + '年続けると、贈与税と相続税の合計は ' + man(rLast.diff) + ' 少なくなります。';
       msg.style.color = '#0f2a4a';
     } else {
       msg.textContent = '';
     }
+    // 保険差益(任意入力。死亡保険金 − 払込保険料の累計)
+    var insEl = $('agInsMsg');
+    if (insEl) {
+      if (p.benefit > 0) {
+        var paidY = p.gift * res.recipients * years;
+        var profitY = p.benefit - paidY;
+        insEl.textContent = '想定死亡保険金 ' + fmt(p.benefit) + '万円の場合、' + years + '年時点の払込保険料累計は ' + fmt(paidY) + '万円、保険差益は ' + fmt(profitY) + '万円です。';
+      } else {
+        insEl.textContent = '';
+      }
+    }
+    if ($('agTableTitle')) $('agTableTitle').textContent = '1〜' + years + '年';
     renderChart(res);
     renderTable(res);
     fillPrint(p, res);
@@ -397,12 +465,50 @@
     return out;
   };
 
+  // ---- 有料版/無料版の見た目とロック(無料版ではPRO機能をグレーアウトして押せなくする) ----
+  function applyPlan() {
+    var btn = $('agPlanToggle');
+    if (btn) {
+      btn.textContent = isPro() ? '有料版で表示中（無料版に戻す）' : '有料版を試す';
+      btn.classList.toggle('is-pro', isPro());
+    }
+    var diffTab = document.querySelector('#agChartTabs .ag-tab[data-mode="diff"]');
+    if (diffTab) diffTab.classList.toggle('pro-locked', !isPro());
+    var yf = $('agYearsField');
+    if (yf) yf.classList.toggle('pro-locked', !isPro());
+    if (!isPro()) {
+      var ysEl = $('agYears');
+      if (ysEl) ysEl.value = String(FREE_YEARS);
+      if (chartMode === 'diff') { chartMode = 'total'; try { localStorage.setItem(MODE_KEY, 'total'); } catch (e) {} }
+    }
+  }
+
   // ---- 配線 ----
   document.addEventListener('DOMContentLoaded', function () {
+    // 年数セレクト(1〜50年)を生成してから保存値を復元する
+    var ysEl = $('agYears');
+    if (ysEl && !ysEl.options.length) {
+      for (var yy = 1; yy <= MAX_YEARS; yy++) {
+        var op = document.createElement('option');
+        op.value = String(yy); op.textContent = yy + '年';
+        if (yy === FREE_YEARS) op.selected = true;
+        ysEl.appendChild(op);
+      }
+    }
     restore();
     var form = $('agForm');
     if (!form) return;
     form.addEventListener('change', recalc);
+    // 有料版/無料版の切替(トライアル)
+    var planBtn = $('agPlanToggle');
+    if (planBtn) {
+      planBtn.addEventListener('click', function () {
+        planMode = isPro() ? 'free' : 'pro';
+        try { localStorage.setItem(PLAN_KEY, planMode); } catch (e) {}
+        applyPlan(); updateChartTabs(); recalc();
+      });
+    }
+    applyPlan();
 
     // カード単位の入力データクリア(2度押し確認はmenu.jsの共通関数)
     document.querySelectorAll('[data-clear-scope]').forEach(function (card) {
@@ -434,6 +540,7 @@
     // グラフ表示の切替(税額差/税の合計)
     document.querySelectorAll('#agChartTabs .ag-tab').forEach(function (b) {
       b.addEventListener('click', function () {
+        if (b.getAttribute('data-mode') === 'diff' && !isPro()) return; // 税額差ビューは有料版
         chartMode = b.getAttribute('data-mode') === 'total' ? 'total' : 'diff';
         try { localStorage.setItem(MODE_KEY, chartMode); } catch (e) {}
         updateChartTabs();

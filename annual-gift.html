@@ -18,6 +18,14 @@
 .ag-tab{font-size:12px;font-weight:bold;color:#5a6472;background:#fff;border:1.5px solid #c9ced6;border-radius:9999px;padding:6px 16px;cursor:pointer;transition:background .2s ease,color .2s ease,border-color .2s ease}
 .ag-tab:hover{border-color:#7a3b63;color:#7a3b63}
 .ag-tab.active{background:#7a3b63;border-color:#7a3b63;color:#fff}
+/* 有料版(PRO)機能のバッジとロック表示 */
+.pro-badge{display:inline-block;font-size:9px;font-weight:900;letter-spacing:.12em;color:#fff;background:#b98a2f;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+.pro-locked{opacity:.45;pointer-events:none;filter:grayscale(.4)}
+.pro-locked .form-input{background:#f1f3f6}
+/* 有料版/無料版の切替(トライアル用) */
+.ag-plan-btn{font-size:11.5px;font-weight:bold;color:#8a6516;background:#fff;border:1.5px solid #b98a2f;border-radius:9999px;padding:5px 14px;cursor:pointer;transition:background .2s ease,color .2s ease}
+.ag-plan-btn:hover{background:#faf3e3}
+.ag-plan-btn.is-pro{background:#b98a2f;color:#fff}
 </style>
 </head>
 <body class="bg-white text-[#2b2f36]">
@@ -157,10 +165,11 @@
 
       <!-- ===== 結果(入力に連動して描き替わる) ===== -->
       <div class="rb-main">
+        <div class="flex justify-end -mb-1"><button type="button" id="agPlanToggle" class="ag-plan-btn">有料版を試す</button></div>
         <p class="rb-headline-lead"><span id="agChartTitle">贈与を続けた年数ごとの「税額差」</span><span class="help-tip" tabindex="0">?<span class="help-text">税額差＝贈与しない場合の相続税 −（贈与した場合の贈与税の累計＋相続税）。その年の年末に相続が発生したと仮定して計算します。亡くなる前の贈与(最長7年)は相続財産に足し戻されるため、効果が大きく伸びるのは加算期間の外に出た分からです。「税の合計で見る」では、贈与した場合の税の合計が、贈与しない場合の相続税(赤の点線)からどれだけ下がっていくかを示します。</span></span></p>
         <div class="flex justify-center gap-2 mt-2" id="agChartTabs">
-          <button type="button" data-mode="diff" class="ag-tab active">税額差で見る</button>
-          <button type="button" data-mode="total" class="ag-tab">税の合計で見る</button>
+          <button type="button" data-mode="total" class="ag-tab active">税の合計で見る</button>
+          <button type="button" data-mode="diff" class="ag-tab">税額差で見る<span class="pro-badge">PRO</span></button>
         </div>
         <div id="agChart" class="mt-2"></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
@@ -178,6 +187,7 @@
           </div>
         </div>
         <p id="agMsg" class="text-center text-sm font-bold mt-3" style="color:#0f2a4a"></p>
+        <p id="agInsMsg" class="text-center text-xs font-bold mt-1" style="color:#8a6516"></p>
       </div>
 
       <!-- ===== 入力 ===== -->
@@ -232,6 +242,14 @@
               <label for="agStartYear">贈与を始める年<span class="rb-field-unit">年</span><span class="help-tip" tabindex="0">?<span class="help-text">生前贈与加算は実際の暦年で判定します。相続が2026年末までは3年分、2027〜2030年は2024年1月1日以後の贈与すべて、2031年以後は7年分(3年より前の部分は子1人あたり合計100万円を控除)を足し戻します。</span></span></label>
               <input type="text" inputmode="numeric" id="agStartYear" value="2026" class="form-input num-input" placeholder="入力例：2026" />
             </div>
+            <div class="rb-field" id="agYearsField">
+              <label for="agYears">試算する年数<span class="rb-field-unit">年</span><span class="pro-badge">PRO</span><span class="help-tip" tabindex="0">?<span class="help-text">無料版は20年固定です。有料版では1年単位で1〜50年まで選べます。</span></span></label>
+              <select id="agYears" class="form-input"></select>
+            </div>
+            <div class="rb-field">
+              <label for="agBenefit">想定死亡保険金<span class="rb-field-unit">万円(任意)</span><span class="help-tip" tabindex="0">?<span class="help-text">贈与した資金を保険料として、子が契約者・受取人となって親に保険をかける前提です(保険料贈与プラン)。入力すると、死亡保険金から払込保険料の累計(年間贈与額×人数×年数)を差し引いた「保険差益」をあわせて表示します。受取時の一時所得課税は考慮しない概算です。</span></span></label>
+              <input type="text" inputmode="numeric" id="agBenefit" class="form-input num-input" placeholder="入力例：5,000" />
+            </div>
           </div>
         </div>
         </form>
@@ -249,7 +267,7 @@
       <!-- ===== 年ごとの一覧 ===== -->
       <div class="rb-card">
         <div class="rb-card-head">
-          <h2 class="rb-card-title">年ごとの一覧(1〜20年)</h2>
+          <h2 class="rb-card-title">年ごとの一覧(<span id="agTableTitle">1〜20年</span>)</h2>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm" style="min-width:640px">
@@ -274,7 +292,7 @@
           <p>・配偶者ありの場合は一次相続のみの試算です(配偶者が取得した財産は二次相続で改めて相続税の対象になります)。二次相続まで含めた試算は、今後の有料プランで提供予定です。</p>
           <p>・生前贈与加算の対象は、相続や遺贈で財産を取得する人への暦年贈与です。贈与税は18歳以上の子・孫への特例税率で計算しています。</p>
           <p>・何年分もの贈与を先に約束すると「定期金に関する権利」の贈与とみなされるおそれがあります。贈与はその年ごとに決めることが大切です。</p>
-          <p>・本シミュレーションは、令和8年12月時点で施行されている税制および一般的な税務の取扱いに基づき、概算額を試算するものです。実際の税額は、個別のご事情や今後の税制改正等により異なる場合があります。個別の取扱いおよび具体的な税務上のご判断については、顧問税理士等の専門家または所轄の税務署にご確認ください。なお、本シミュレーションの結果は、将来の効果をお約束するものではありません。</p>
+          <p>・本シミュレーションは、令和8年(2026年)12月時点で施行されている税制および一般的な税務の取扱いに基づき、一定の前提条件のもとで概算額を試算するものです。税制は今後の改正等により変更される場合があり、試算結果は実際の税額・金額と異なることがあります。当社は、試算結果の正確性・完全性を保証するものではなく、本シミュレーションは情報の提供を目的とするものであって、特定の商品のご案内・勧誘や、税務・法務に関する助言を行うものではありません。個別の取扱いおよび具体的な税務上のご判断については、必ず顧問税理士等の専門家または所轄の税務署にご確認ください。なお、本シミュレーションのご利用により生じたいかなる損害につきましても、当社は責任を負いかねます。</p>
         </div>
       </div>
 
@@ -332,7 +350,7 @@
 
   <div class="print-foot">
     <p>現金・預金の贈与を前提とした概算です。死亡保険金等の非課税枠・小規模宅地等の特例・配偶者の税額軽減以外の税額控除は考慮していません。配偶者ありの場合は一次相続のみの試算です。贈与はその年ごとに決めてください(定期金に関する権利とみなされるおそれがあるため)。</p>
-    <p>本シミュレーションは、令和8年12月時点で施行されている税制および一般的な税務の取扱いに基づき、概算額を試算するものです。実際の税額は、個別のご事情や今後の税制改正等により異なる場合があります。個別の取扱いおよび具体的な税務上のご判断については、顧問税理士等の専門家または所轄の税務署にご確認ください。なお、本シミュレーションの結果は、将来の効果をお約束するものではありません。</p>
+    <p>本シミュレーションは、令和8年(2026年)12月時点で施行されている税制および一般的な税務の取扱いに基づき、一定の前提条件のもとで概算額を試算するものです。税制は今後の改正等により変更される場合があり、試算結果は実際の税額・金額と異なることがあります。当社は、試算結果の正確性・完全性を保証するものではなく、本シミュレーションは情報の提供を目的とするものであって、特定の商品のご案内・勧誘や、税務・法務に関する助言を行うものではありません。個別の取扱いおよび具体的な税務上のご判断については、必ず顧問税理士等の専門家または所轄の税務署にご確認ください。なお、本シミュレーションのご利用により生じたいかなる損害につきましても、当社は責任を負いかねます。</p>
     <p class="cr">&copy; 2026 TK&amp;Company Inc. All rights reserved.</p>
   </div>
 </div>
@@ -340,6 +358,6 @@
 <script src="js/menu.js?v=20260803a"></script>
 <script src="js/number-format.js?v=20260826a"></script>
 <script src="js/data-backup.js?v=20260827a"></script>
-<script src="js/annual-gift.js?v=20261209e"></script>
+<script src="js/annual-gift.js?v=20261209f"></script>
 </body>
 </html>
