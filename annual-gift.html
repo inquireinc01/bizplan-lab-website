@@ -18,6 +18,7 @@
 .ag-tab{font-size:12px;font-weight:bold;color:#5a6472;background:#fff;border:1.5px solid #c9ced6;border-radius:9999px;padding:6px 16px;cursor:pointer;transition:background .2s ease,color .2s ease,border-color .2s ease}
 .ag-tab:hover{border-color:#7a3b63;color:#7a3b63}
 .ag-tab.active{background:#7a3b63;border-color:#7a3b63;color:#fff}
+.ag-tab.ins-on{background:#a07518;border-color:#a07518;color:#fff}
 /* 有料版(PRO)機能のバッジとロック表示 */
 .pro-badge{display:inline-block;font-size:9px;font-weight:900;letter-spacing:.12em;color:#fff;background:#b98a2f;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px}
 .pro-locked{opacity:.45;pointer-events:none;filter:grayscale(.4)}
@@ -26,6 +27,9 @@
 .ag-plan-btn{font-size:11.5px;font-weight:bold;color:#8a6516;background:#fff;border:1.5px solid #b98a2f;border-radius:9999px;padding:5px 14px;cursor:pointer;transition:background .2s ease,color .2s ease}
 .ag-plan-btn:hover{background:#faf3e3}
 .ag-plan-btn.is-pro{background:#b98a2f;color:#fff}
+/* PROの重要情報ボックス(手出しゼロの振り分け・贈与税ゼロの自動判定など) */
+.ag-pro-box{display:block;max-width:760px;margin:10px auto 0;padding:10px 16px;background:#fbf7ec;border:1.5px solid #d8c08a;border-radius:10px;font-size:12.5px;font-weight:bold;color:#53431c;text-align:left;line-height:1.9}
+.ag-pro-box b{color:#8a6516}
 </style>
 </head>
 <body class="bg-white text-[#2b2f36]">
@@ -170,6 +174,7 @@
         <div class="flex justify-center gap-2 mt-2" id="agChartTabs">
           <button type="button" data-mode="total" class="ag-tab active">税の合計で見る</button>
           <button type="button" data-mode="diff" class="ag-tab">税額差で見る<span class="pro-badge">PRO</span></button>
+          <button type="button" id="agInsToggle" class="ag-tab" style="display:none">保険差益を上に積む</button>
         </div>
         <div id="agChart" class="mt-2"></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
@@ -219,6 +224,14 @@
                 <option value="0">なし</option>
                 <option value="1">あり</option>
               </select>
+            </div>
+            <div class="rb-field" id="agSecondaryField">
+              <label>二次相続<span class="pro-badge">PRO</span><span class="help-tip" tabindex="0">?<span class="help-text">配偶者が取得した財産は、配偶者が亡くなったとき(二次相続)に改めて子の相続税の対象になります。「二次相続まで含める」をオンにすると、一次+二次の合計で税額差を併記します。簡易計算のため、配偶者は法定相続分(1/2)を取得し、配偶者からの贈与は行わない前提です。</span></span></label>
+              <button type="button" id="agSecondaryBtn" class="ag-tab">二次相続まで含める</button>
+            </div>
+            <div class="rb-field" id="agSpouseOwnField">
+              <label for="agSpouseOwn">配偶者の固有財産<span class="rb-field-unit">万円</span><span class="pro-badge">PRO</span><span class="help-tip" tabindex="0">?<span class="help-text">配偶者自身の預金など。二次相続では「一次で取得した財産+固有財産」が課税価格になります。</span></span></label>
+              <input type="text" inputmode="numeric" id="agSpouseOwn" class="form-input num-input" placeholder="入力例：5,000" />
             </div>
             <div class="rb-field">
               <label for="agChildren">子の人数<span class="rb-field-unit">人</span><span class="help-tip" tabindex="0">?<span class="help-text">贈与は子全員に同額ずつ行う前提です。</span></span></label>
@@ -361,6 +374,6 @@
 <script src="js/menu.js?v=20260803a"></script>
 <script src="js/number-format.js?v=20260826a"></script>
 <script src="js/data-backup.js?v=20260827a"></script>
-<script src="js/annual-gift.js?v=20261209j"></script>
+<script src="js/annual-gift.js?v=20261209m"></script>
 </body>
 </html>
