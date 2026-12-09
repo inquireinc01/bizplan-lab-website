@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var FREE_YEARS = 25; // 無料版の年数(固定)
+  var FREE_YEARS = 20; // 無料版の年数(固定)
   var MAX_YEARS = 50;  // 有料版は1年単位で最大50年
 
   // 有料版/無料版(このページはトライアルのため切替ボタンで両方試せる)
