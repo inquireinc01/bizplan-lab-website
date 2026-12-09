@@ -6,8 +6,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<title>暦年贈与シミュレーター | BizPlan Laboratory</title>
-<meta name="description" content="毎年の暦年贈与を続けたとき、贈与税+相続税の合計がどれだけ減るかを1年目〜20年目まで年ごとに試算します。生前贈与加算(7年・経過措置対応)を織り込んだ概算です。" />
+<title>保険料贈与プランシミュレーター | BizPlan Laboratory</title>
+<meta name="description" content="毎年の贈与を保険料に変える保険料贈与プランの税効果を試算。贈与税+相続税の合計がどれだけ減るかを年ごとに示し、暦年課税と相続時精算課税(有料版)の両方に対応します。" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
@@ -129,7 +129,7 @@
   <section class="hero-pattern relative py-1 sm:py-2">
     <div class="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <h1 class="text-white font-black text-xl sm:text-2xl flex items-center">暦年贈与シミュレーター<button type="button" class="hero-info-btn" aria-expanded="false">?</button></h1>
+        <h1 class="text-white font-black text-xl sm:text-2xl flex items-center">保険料贈与プランシミュレーター<button type="button" class="hero-info-btn" aria-expanded="false">?</button></h1>
         <p class="hero-io-badge font-brand-en font-black tracking-[0.15em]"><span class="io-glow-in">INPUT</span> <span class="io-sep">/</span> <span class="io-glow-out">OUTPUT</span></p>
         <p class="hero-info-text hidden">毎年の贈与を続けると、相続財産が減るだけでなく、累進課税のため残りの財産にかかる相続税の「割合」も下がります。このツールは、贈与税と相続税の合計が贈与しない場合と比べてどれだけ減るかを、1年目から20年目まで年ごとに計算します。亡くなる前の贈与は相続財産に足し戻されるため(生前贈与加算・最長7年)、効果が大きく伸びるのは加算期間の外に出た分からです。</p>
       </div>
@@ -189,6 +189,7 @@
         <p id="agMsg" class="text-center text-sm font-bold mt-3" style="color:#0f2a4a"></p>
         <p id="agInsMsg" class="text-center text-xs font-bold mt-1" style="color:#8a6516"></p>
         <p id="agSplitMsg" class="text-center text-xs font-bold mt-1" style="color:#0f2a4a"></p>
+        <p id="agAutoMsg" class="text-center text-xs font-bold mt-1" style="color:#0f2a4a"></p>
       </div>
 
       <!-- ===== 入力 ===== -->
@@ -199,6 +200,13 @@
         </div>
 
         <form id="agForm" onsubmit="return false">
+        <div class="rb-field" style="margin-bottom:14px">
+          <label>課税方式<span class="help-tip" tabindex="0">?<span class="help-text">暦年課税は毎年110万円の基礎控除と7年の生前贈与加算。相続時精算課税(有料版)は毎年110万円の基礎控除(加算対象外)に加え累計2,500万円の特別控除があり、超過分は20%を前払して相続時に精算します。精算課税モードは相続人である子への贈与のみを対象とし、払込期間終了後は年110万円の贈与を続ける前提で計算します。</span></span></label>
+          <div class="flex gap-2 flex-wrap" id="agTaxTabs">
+            <button type="button" data-tax="calendar" class="ag-tab active">暦年課税</button>
+            <button type="button" data-tax="settlement" class="ag-tab">相続時精算課税<span class="pro-badge">PRO</span></button>
+          </div>
+        </div>
         <div class="rb-cols">
           <div>
             <div class="rb-field">
@@ -228,7 +236,7 @@
               <label for="agGift">年間の贈与額(1人あたり)<span class="rb-field-unit">万円/年</span><span class="help-tip" tabindex="0">?<span class="help-text">110万円を超える部分には贈与税(特例税率)がかかりますが、あえて110万円超を贈与したほうが合計の税負担が小さくなる場合があります。</span></span></label>
               <input type="text" inputmode="numeric" id="agGift" class="form-input num-input" placeholder="入力例：310" />
             </div>
-            <div class="rb-field">
+            <div class="rb-field" id="agGrandField">
               <label for="agGrand">相続人でない人への贈与<span class="rb-field-unit">人</span><span class="help-tip" tabindex="0">?<span class="help-text">相続や遺贈で財産を取得しないお孫さんなどへの贈与は、生前贈与加算(足し戻し)の対象になりません(18歳以上で特例税率の前提)。ただし、社長が保険料を負担した死亡保険金をお孫さんが受け取る場合などは加算の対象になります。</span></span></label>
               <select id="agGrand" class="form-input">
                 <option value="0" selected>0人</option>
@@ -276,17 +284,7 @@
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm" style="min-width:640px">
-            <thead>
-              <tr class="text-xs text-gray-500 border-b border-gray-200">
-                <th class="py-2 pr-2 text-right font-bold">経過年数<br/><span class="font-normal">(想定相続年)</span></th>
-                <th class="py-2 px-2 text-right font-bold">残った財産<br/><span class="font-normal">万円</span></th>
-                <th class="py-2 px-2 text-right font-bold">生前贈与加算<br/><span class="font-normal">万円</span></th>
-                <th class="py-2 px-2 text-right font-bold">相続税<br/><span class="font-normal">万円</span></th>
-                <th class="py-2 px-2 text-right font-bold">贈与税の累計<br/><span class="font-normal">万円</span></th>
-                <th class="py-2 px-2 text-right font-bold">税の合計<br/><span class="font-normal">万円</span></th>
-                <th class="py-2 pl-2 text-right font-bold" style="color:#7a3b63">税額差<br/><span class="font-normal">万円</span></th>
-              </tr>
-            </thead>
+            <thead id="agTableHead"></thead>
             <tbody id="agTableBody" class="divide-y divide-gray-100"></tbody>
           </table>
         </div>
@@ -334,7 +332,7 @@
       <span class="print-ic">
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 12v8H4v-8M2 7h20v5H2zM12 7v13M12 7s-2-5-5-5-3 5 5 5M12 7s2-5 5-5 3 5-5 5"/></svg>
       </span>
-      暦年贈与シミュレーション
+      保険料贈与プラン シミュレーション
     </h1>
     <div class="print-meta">作成日: <span id="pDate"></span></div>
   </div>
@@ -347,7 +345,7 @@
 
   <div class="print-sec">年ごとの一覧(その年の年末に相続が発生した場合・単位:万円)</div>
   <table class="print-table">
-    <thead><tr><th class="lbl">経過年数(相続年)</th><th>残った財産</th><th>生前贈与加算</th><th>相続税</th><th>贈与税の累計</th><th>税の合計</th><th>税額差</th></tr></thead>
+    <thead id="pTableHead"></thead>
     <tbody id="pTableBody"></tbody>
   </table>
 
@@ -363,6 +361,6 @@
 <script src="js/menu.js?v=20260803a"></script>
 <script src="js/number-format.js?v=20260826a"></script>
 <script src="js/data-backup.js?v=20260827a"></script>
-<script src="js/annual-gift.js?v=20261209i"></script>
+<script src="js/annual-gift.js?v=20261209j"></script>
 </body>
 </html>

@@ -22,6 +22,12 @@
     var v = el ? parseInt(el.value, 10) : FREE_YEARS;
     return (v >= 1 && v <= MAX_YEARS) ? v : FREE_YEARS;
   }
+  // 課税方式(暦年課税/相続時精算課税)。精算課税は有料版の機能
+  var TAXMODE_KEY = 'bpl_annualgift_taxmode';
+  var taxMode = 'calendar';
+  try { if (localStorage.getItem(TAXMODE_KEY) === 'settlement') taxMode = 'settlement'; } catch (e) {}
+  function isSettlement() { return isPro() && taxMode === 'settlement'; }
+
   // 保険料の払込期間(短期払い対応。無料版と「全期間」選択時は試算年数と同じ)
   function payYears(years) {
     if (!isPro()) return years;
@@ -134,6 +140,36 @@
     return { baseline: baseline, giftTaxPer: gTaxPer, recipients: recipients, rows: rows };
   }
 
+  // ---- 相続時精算課税(10年払いモード) ----
+  // 払込期間中は入力した贈与額G、払込期間後は基礎控除110万円の贈与を継続する前提(保険期間は終身)。
+  // 毎年110万円の基礎控除分は相続財産に加算されない(いわば永久非課税)。
+  // 110万円超過分は累計2,500万円まで特別控除、超過は20%の贈与税を前払(相続時に精算・還付あり)。
+  // 加算は年数にかかわらず超過分の全額(贈与時の評価額)。対象は相続人である子のみ。
+  function computeSettlement(p, years, payP) {
+    var recipients = p.children;
+    var baseline = childrenInhTax(p.asset, p.spouse, p.children);
+    var over = Math.max(0, p.gift - 110);
+    var rows = [];
+    for (var k = 1; k <= years; k++) {
+      var py = Math.min(k, payP);
+      var giftPerPerson = p.gift * py + 110 * Math.max(0, k - py);
+      var outflow = giftPerPerson * recipients;
+      if (outflow > p.asset) { rows.push({ k: k, exhausted: true }); continue; }
+      var remain = p.asset - outflow;
+      var excessCum = over * py;
+      var addTotal = excessCum * recipients;
+      var giftCum = Math.max(0, excessCum - 2500) * 0.20 * recipients;
+      var inhTotal = childrenInhTax(remain + addTotal, p.spouse, p.children);
+      var total = Math.max(inhTotal, 0); // 前払贈与税は相続時に全額精算(還付あり)のため合計=加算後の相続税
+      rows.push({
+        k: k, deathYear: p.startYear + k - 1, remain: remain, addback: addTotal,
+        inhTax: Math.max(0, inhTotal - giftCum), giftCum: giftCum, total: total,
+        diff: baseline - total, basicCum: 110 * recipients * k
+      });
+    }
+    return { baseline: baseline, giftTaxPer: 0, recipients: recipients, rows: rows };
+  }
+
   // ---- グラフ(「税額差」と「税の合計」を切り替え表示) ----
   var MODE_KEY = 'bpl_annualgift_chartmode';
   var chartMode = 'total'; // 既定は「税の合計で見る」(税額差ビューは有料版の機能)
@@ -217,8 +253,11 @@
     var bw = Math.min(26, step * 0.62);
     var s = gridLines(env, maxV, padL, padT, innerW, innerH, W, padR);
     rows.forEach(function (r) {
-      var ab = addbackYears(r.k, res.startYear);
-      var outside = r.k > ab.total; // 加算の外に出た贈与がある年
+      var outside = true;
+      if (!res.settlement) {
+        var ab = addbackYears(r.k, res.startYear);
+        outside = r.k > ab.total; // 加算の外に出た贈与がある年
+      }
       var h = innerH * (r.diff / maxV);
       var x = padL + step * (r.k - 1) + (step - bw) / 2;
       var y = padT + innerH - h;
@@ -267,7 +306,9 @@
     }
     s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 8) + '" font-size="' + env.fsSmall + '" fill="' + AXIS + '" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto" role="img" aria-label="税額差の推移">' + s + '</svg>' +
-      '<p class="text-[11px] text-gray-500 mt-1"><span style="display:inline-block;width:10px;height:10px;border:1.5px solid ' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 贈与の全部が足し戻される年(枠のみ)　<span style="display:inline-block;width:10px;height:10px;background:' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 加算期間の外に出た贈与がある年 — ここから効果が伸びる' + insLegend + '</p>';
+      (res.settlement
+        ? '<p class="text-[11px] text-gray-500 mt-1"><span style="display:inline-block;width:10px;height:10px;background:' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 税額差(相続時精算課税。毎年110万円の基礎控除分は加算されず効果が積み上がる)' + insLegend + '</p>'
+        : '<p class="text-[11px] text-gray-500 mt-1"><span style="display:inline-block;width:10px;height:10px;border:1.5px solid ' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 贈与の全部が足し戻される年(枠のみ)　<span style="display:inline-block;width:10px;height:10px;background:' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 加算期間の外に出た贈与がある年 — ここから効果が伸びる' + insLegend + '</p>');
   }
 
   // 表示2: 税の合計(贈与税の累計+相続税。年数とともに減っていく)と、贈与しない場合の相続税(赤の点線)
@@ -312,16 +353,32 @@
   function renderTable(res) {
     var tb = $('agTableBody');
     if (!tb) return;
+    var st = !!res.settlement;
+    var head = $('agTableHead');
+    if (head) {
+      head.innerHTML = '<tr class="text-xs text-gray-500 border-b border-gray-200">' +
+        '<th class="py-2 pr-2 text-right font-bold">経過年数<br/><span class="font-normal">(想定相続年)</span></th>' +
+        '<th class="py-2 px-2 text-right font-bold">残った財産<br/><span class="font-normal">万円</span></th>' +
+        '<th class="py-2 px-2 text-right font-bold">' + (st ? '相続財産への加算' : '生前贈与加算') + '<br/><span class="font-normal">万円</span></th>' +
+        (st ? '<th class="py-2 px-2 text-right font-bold" style="color:#8a6516">基礎控除の累計<br/><span class="font-normal">非課税で移転・万円</span></th>' : '') +
+        '<th class="py-2 px-2 text-right font-bold">相続税<br/><span class="font-normal">万円</span></th>' +
+        '<th class="py-2 px-2 text-right font-bold">' + (st ? '前払贈与税の累計' : '贈与税の累計') + '<br/><span class="font-normal">万円</span></th>' +
+        '<th class="py-2 px-2 text-right font-bold">税の合計<br/><span class="font-normal">万円</span></th>' +
+        '<th class="py-2 pl-2 text-right font-bold" style="color:#7a3b63">税額差<br/><span class="font-normal">万円</span></th>' +
+      '</tr>';
+    }
+    var cols = st ? 7 : 6;
     var html = '';
     res.rows.forEach(function (r) {
       if (r.exhausted) {
-        html += '<tr class="text-gray-400"><td class="py-1.5 pr-2 text-right">' + r.k + '年</td><td colspan="6" class="py-1.5 text-center text-xs">贈与の累計が相続財産を上回るため計算対象外</td></tr>';
+        html += '<tr class="text-gray-400"><td class="py-1.5 pr-2 text-right">' + r.k + '年</td><td colspan="' + cols + '" class="py-1.5 text-center text-xs">贈与の累計が相続財産を上回るため計算対象外</td></tr>';
         return;
       }
       html += '<tr>' +
         '<td class="py-1.5 pr-2 text-right font-bold text-[#0f2a4a]">' + r.k + '年<span class="text-[10px] font-normal text-gray-400 ml-1">(' + r.deathYear + ')</span></td>' +
         '<td class="py-1.5 px-2 text-right">' + fmt(r.remain) + '</td>' +
         '<td class="py-1.5 px-2 text-right">' + fmt(r.addback) + '</td>' +
+        (st ? '<td class="py-1.5 px-2 text-right font-bold" style="color:#8a6516">' + fmt(r.basicCum) + '</td>' : '') +
         '<td class="py-1.5 px-2 text-right">' + fmt(r.inhTax) + '</td>' +
         '<td class="py-1.5 px-2 text-right">' + fmt(r.giftCum) + '</td>' +
         '<td class="py-1.5 px-2 text-right font-bold">' + fmt(r.total) + '</td>' +
@@ -338,6 +395,7 @@
     var inp = $('pInputsBody');
     if (inp) {
       inp.innerHTML =
+        '<tr><td class="lbl">課税方式</td><td>' + (res.settlement ? '相続時精算課税(払込期間' + res.payPeriod + '年・以後は年110万円の贈与を継続する前提)' : '暦年課税') + '</td></tr>' +
         '<tr><td class="lbl">相続財産(課税価格)</td><td>' + man(p.asset) + '</td></tr>' +
         '<tr><td class="lbl">家族構成</td><td>配偶者' + (p.spouse ? 'あり' : 'なし') + '・子' + p.children + '人' + (p.grand > 0 ? '・相続人でない受贈者' + p.grand + '人' : '') + '</td></tr>' +
         '<tr><td class="lbl">年間贈与額(1人あたり)</td><td>' + man(p.gift) + '(贈与税 ' + man(res.giftTaxPer) + '/人・年)</td></tr>' +
@@ -347,16 +405,25 @@
         (p.benefit > 0 && res.premiumPer != null && res.premiumPer < p.gift ? '<tr><td class="lbl">手出しゼロの振り分け</td><td>贈与' + fmt(p.gift) + '万円/人＝保険料' + fmt(res.premiumPer) + '万円＋贈与税の納税資金' + fmt(res.giftTaxPer) + '万円</td></tr>' : '') +
         '<tr><td class="lbl">贈与しない場合の相続税</td><td>' + man(res.baseline) + '</td></tr>';
     }
+    var ph = $('pTableHead');
+    if (ph) {
+      ph.innerHTML = '<tr><th class="lbl">経過年数(相続年)</th><th>残った財産</th><th>' + (res.settlement ? '相続財産への加算' : '生前贈与加算') + '</th>' +
+        (res.settlement ? '<th>基礎控除の累計</th>' : '') +
+        '<th>相続税</th><th>' + (res.settlement ? '前払贈与税' : '贈与税の累計') + '</th><th>税の合計</th><th>税額差</th></tr>';
+    }
     var tb = $('pTableBody');
     if (tb) {
+      var pcols = res.settlement ? 7 : 6;
       var html = '';
       res.rows.forEach(function (r) {
         if (r.exhausted) {
-          html += '<tr><td class="lbl">' + r.k + '年目</td><td colspan="6">贈与の累計が相続財産を上回るため計算対象外</td></tr>';
+          html += '<tr><td class="lbl">' + r.k + '年目</td><td colspan="' + pcols + '">贈与の累計が相続財産を上回るため計算対象外</td></tr>';
           return;
         }
         html += '<tr><td class="lbl">' + r.k + '年目(' + r.deathYear + ')</td>' +
-          '<td>' + fmt(r.remain) + '</td><td>' + fmt(r.addback) + '</td><td>' + fmt(r.inhTax) + '</td>' +
+          '<td>' + fmt(r.remain) + '</td><td>' + fmt(r.addback) + '</td>' +
+          (res.settlement ? '<td>' + fmt(r.basicCum) + '</td>' : '') +
+          '<td>' + fmt(r.inhTax) + '</td>' +
           '<td>' + fmt(r.giftCum) + '</td><td>' + fmt(r.total) + '</td><td><b>' + fmt(r.diff) + '</b></td></tr>';
       });
       tb.innerHTML = html;
@@ -417,7 +484,10 @@
     };
     p.recipientsLabel = '子' + p.children + '人' + (p.grand > 0 ? '+相続人でない' + p.grand + '人' : '');
     var years = simYears();
-    var res = compute(p, years);
+    var payP0 = payYears(years);
+    if (isSettlement()) p.grand = 0; // 精算課税モードは子への贈与のみ
+    var res = isSettlement() ? computeSettlement(p, years, payP0) : compute(p, years);
+    res.settlement = isSettlement();
     res.startYear = p.startYear;
     res.gift = p.gift;
     res.benefit = p.benefit;
@@ -444,7 +514,7 @@
     // 保険差益(任意入力。死亡保険金 − 払込保険料の累計)
     // 有料版では贈与額を「保険料」と「その年の贈与税の納税資金」に自動で振り分け、
     // 受贈者の手出しゼロを前提に保険料ベースで払込累計を計算する
-    var premiumPer = isPro() ? Math.max(0, p.gift - res.giftTaxPer) : p.gift;
+    var premiumPer = isPro() && !res.settlement ? Math.max(0, p.gift - res.giftTaxPer) : p.gift;
     res.premiumPer = premiumPer;
     var insEl = $('agInsMsg');
     if (insEl) {
@@ -460,12 +530,34 @@
     // 手出しゼロの振り分け表示(有料版・保険金入力時)
     var splitEl = $('agSplitMsg');
     if (splitEl) {
-      if (isPro() && p.benefit > 0 && res.giftTaxPer > 0) {
+      if (res.settlement) {
+        splitEl.innerHTML = '';
+      } else if (isPro() && p.benefit > 0 && res.giftTaxPer > 0) {
         splitEl.innerHTML = '<span class="pro-badge">PRO</span> 受贈者の手出しゼロの振り分け：贈与 ' + fmt(p.gift) + '万円/人 ＝ 保険料 ' + fmt(premiumPer) + '万円 ＋ 贈与税の納税資金 ' + fmt(res.giftTaxPer) + '万円(' + res.recipients + '人分では保険料 ' + fmt(premiumPer * res.recipients) + '万円 ＋ 納税資金 ' + fmt(res.giftTaxPer * res.recipients) + '万円)';
       } else if (isPro() && p.benefit > 0) {
         splitEl.innerHTML = '<span class="pro-badge">PRO</span> 贈与 ' + fmt(p.gift) + '万円/人は基礎控除内のため贈与税0円。全額を保険料に充てられます。';
       } else {
         splitEl.innerHTML = '';
+      }
+    }
+    // 精算課税: 贈与税ゼロで済む年間贈与額の自動判定
+    var autoEl = $('agAutoMsg');
+    if (autoEl) {
+      if (res.settlement) {
+        var maxZero = Math.floor(110 + 2500 / payP0);
+        autoEl.innerHTML = '<span class="pro-badge">PRO</span> 贈与税ゼロの自動判定：払込期間' + payP0 + '年なら1人あたり<b>年' + fmt(maxZero) + '万円</b>まで贈与税ゼロ(基礎控除110万円＋特別控除2,500万円÷' + payP0 + '年)。' +
+          (p.gift > maxZero
+            ? '<span style="color:#b43d3d">現在の贈与額はこれを超えており、超過分に20%の贈与税を前払します(相続時に精算)。</span>'
+            : '払込期間の終了後は年110万円(基礎控除内)の贈与に切り替えれば、手出しゼロのまま毎年110万円×人数が加算されずに移転し続けます。') +
+          '　<button type="button" id="agUseMax" class="ag-plan-btn" style="padding:2px 10px;font-size:11px">この額を入力</button>';
+        var useBtn = $('agUseMax');
+        if (useBtn) useBtn.addEventListener('click', function () {
+          var g = $('agGift');
+          g.value = String(Math.floor(110 + 2500 / payYears(simYears())));
+          g.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+      } else {
+        autoEl.innerHTML = '';
       }
     }
     if ($('agTableTitle')) $('agTableTitle').textContent = '1〜' + years + '年';
@@ -493,8 +585,24 @@
     out.push({ check: 'baseline 5億/子2', got: Math.round(childrenInhTax(50000, false, 2)), want: 15210 });
     out.push({ check: '5億/配偶者あり/子2', got: Math.round(childrenInhTax(50000, true, 2)), want: 6555 });
     out.push({ check: '3億/子2', got: Math.round(childrenInhTax(30000, false, 2)), want: 6920 });
+    var sp = { asset: 50000, spouse: false, children: 2, grand: 0, gift: 360, startYear: 2026 };
+    var sr = computeSettlement(sp, 20, 10).rows;
+    out.push({ check: '精算360×10年払 k10 税額差', got: Math.round(sr[9].diff), want: 990 });
+    out.push({ check: '精算360×10年払 k20 税額差', got: Math.round(sr[19].diff), want: 1980 });
+    out.push({ check: '精算 基礎控除累計 k20', got: sr[19].basicCum, want: 4400 });
     return out;
   };
+
+  // 課税方式タブの表示更新(精算課税は有料版のみ)
+  function updateTaxTabs() {
+    document.querySelectorAll('#agTaxTabs .ag-tab').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tax') === (isSettlement() ? 'settlement' : 'calendar'));
+      if (b.getAttribute('data-tax') === 'settlement') b.classList.toggle('pro-locked', !isPro());
+    });
+    var gf = $('agGrandField');
+    if (gf) gf.classList.toggle('pro-locked', isSettlement());
+    if (isSettlement()) { var ge = $('agGrand'); if (ge) ge.value = '0'; }
+  }
 
   // ---- 有料版/無料版の見た目とロック(無料版ではPRO機能をグレーアウトして押せなくする) ----
   function applyPlan() {
@@ -514,6 +622,7 @@
       if (ysEl) ysEl.value = String(FREE_YEARS);
       var pyEl = $('agPayYears');
       if (pyEl) pyEl.value = 'all';
+      taxMode = 'calendar'; try { localStorage.setItem(TAXMODE_KEY, 'calendar'); } catch (e) {}
       if (chartMode === 'diff') { chartMode = 'total'; try { localStorage.setItem(MODE_KEY, 'total'); } catch (e) {} }
     }
   }
@@ -551,10 +660,20 @@
       planBtn.addEventListener('click', function () {
         planMode = isPro() ? 'free' : 'pro';
         try { localStorage.setItem(PLAN_KEY, planMode); } catch (e) {}
-        applyPlan(); updateChartTabs(); recalc();
+        applyPlan(); updateTaxTabs(); updateChartTabs(); recalc();
       });
     }
     applyPlan();
+    updateTaxTabs();
+    // 課税方式の切替(暦年/相続時精算課税)
+    document.querySelectorAll('#agTaxTabs .ag-tab').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.getAttribute('data-tax') === 'settlement' && !isPro()) return;
+        taxMode = b.getAttribute('data-tax') === 'settlement' ? 'settlement' : 'calendar';
+        try { localStorage.setItem(TAXMODE_KEY, taxMode); } catch (e) {}
+        updateTaxTabs(); recalc();
+      });
+    });
 
     // カード単位の入力データクリア(2度押し確認はmenu.jsの共通関数)
     document.querySelectorAll('[data-clear-scope]').forEach(function (card) {
