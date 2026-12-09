@@ -145,9 +145,17 @@
   var PLUM = '#8a4070';      // 棒(税額差・税の合計ともシリーズ色のプラムで統一)
   var GOLD = '#a07518';      // 基準線(贈与しない場合の相続税)
 
+  // スマホ(狭い表示幅)ではSVG内の文字・線を太らせて読みやすくする
+  function chartEnv(box) {
+    var narrow = (box.clientWidth || 760) < 480;
+    return narrow
+      ? { H: 400, padL: 92, padB: 56, fs: 16, fsSmall: 15, stroke: 2.5, minH: 2.5 }
+      : { H: 320, padL: 70, padB: 44, fs: 11, fsSmall: 11, stroke: 1.5, minH: 1.5 };
+  }
+
   // 上角だけ丸い棒(ベースラインに接地)
-  function barPath(x, y, w, h, fill, stroke, tip) {
-    if (h < 1.5) h = 1.5;
+  function barPath(x, y, w, h, fill, stroke, tip, sw, minH) {
+    if (h < (minH || 1.5)) h = (minH || 1.5);
     var r = Math.min(4, w / 2, h);
     var d = 'M' + x.toFixed(1) + ',' + (y + h).toFixed(1) +
       ' L' + x.toFixed(1) + ',' + (y + r).toFixed(1) +
@@ -155,16 +163,16 @@
       ' L' + (x + w - r).toFixed(1) + ',' + y.toFixed(1) +
       ' Q' + (x + w).toFixed(1) + ',' + y.toFixed(1) + ' ' + (x + w).toFixed(1) + ',' + (y + r).toFixed(1) +
       ' L' + (x + w).toFixed(1) + ',' + (y + h).toFixed(1) + ' Z';
-    return '<path d="' + d + '" fill="' + fill + '"' + (stroke ? ' stroke="' + stroke + '" stroke-width="1.5"' : '') + '>' +
+    return '<path d="' + d + '" fill="' + fill + '"' + (stroke ? ' stroke="' + stroke + '" stroke-width="' + (sw || 1.5) + '"' : '') + '>' +
       (tip ? '<title>' + esc(tip) + '</title>' : '') + '</path>';
   }
-  function gridLines(s, maxV, padL, padT, innerW, innerH, W, padR) {
+  function gridLines(env, maxV, padL, padT, innerW, innerH, W, padR) {
     var out = '';
     for (var t = 0; t <= 4; t++) {
       var v = maxV / 4 * t;
       var y = padT + innerH - innerH * (v / maxV);
       out += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? ZERO : GRID) + '" stroke-width="1"/>';
-      out += '<text x="' + (padL - 8) + '" y="' + (y + 4).toFixed(1) + '" font-size="11" fill="' + AXIS + '" text-anchor="end">' + fmt(v) + '</text>';
+      out += '<text x="' + (padL - 8) + '" y="' + (y + env.fs * 0.36).toFixed(1) + '" font-size="' + env.fs + '" fill="' + AXIS + '" text-anchor="end">' + fmt(v) + '</text>';
     }
     return out;
   }
@@ -175,14 +183,15 @@
     if (!box) return;
     var rows = res.rows.filter(function (r) { return !r.exhausted; });
     if (!rows.length) { box.innerHTML = ''; return; }
-    var W = 760, H = 320, padL = 70, padR = 16, padT = 30, padB = 44;
+    var env = chartEnv(box);
+    var W = 760, H = env.H, padL = env.padL, padR = 16, padT = 30, padB = env.padB;
     var innerW = W - padL - padR, innerH = H - padT - padB;
     var maxV = 0;
     rows.forEach(function (r) { maxV = Math.max(maxV, r.diff); });
     if (maxV <= 0) maxV = 1;
     var step = innerW / YEARS;
     var bw = Math.min(26, step * 0.62);
-    var s = gridLines('', maxV, padL, padT, innerW, innerH, W, padR);
+    var s = gridLines(env, maxV, padL, padT, innerW, innerH, W, padR);
     rows.forEach(function (r) {
       var ab = addbackYears(r.k, res.startYear);
       var outside = r.k > ab.total; // 加算の外に出た贈与がある年
@@ -192,14 +201,14 @@
       var tip = r.k + '年目(' + r.deathYear + ')　税額差 ' + man(r.diff);
       // 足し戻し期間内の年は「枠だけ」、加算の外に出た年は塗り(同じ色相で状態を描き分け)
       s += outside
-        ? barPath(x, y, bw, h, PLUM, null, tip)
-        : barPath(x, y, bw, Math.max(h, 1.5), '#ffffff', PLUM, tip);
+        ? barPath(x, y, bw, h, PLUM, null, tip, 0, env.minH)
+        : barPath(x, y, bw, h, '#ffffff', PLUM, tip, env.stroke, env.minH);
       if (r.k % 5 === 0 || r.k === 1) {
-        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 7).toFixed(1) + '" font-size="11" font-weight="bold" fill="' + INK + '" text-anchor="middle">' + fmt(r.diff) + '</text>';
-        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (padT + innerH + 16) + '" font-size="11" fill="#5a6472" text-anchor="middle">' + r.k + '年</text>';
+        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - env.fs * 0.6 - 2).toFixed(1) + '" font-size="' + env.fs + '" font-weight="bold" fill="' + INK + '" text-anchor="middle">' + fmt(r.diff) + '</text>';
+        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (padT + innerH + env.fs + 6) + '" font-size="' + env.fs + '" fill="#5a6472" text-anchor="middle">' + r.k + '年</text>';
       }
     });
-    s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 6) + '" font-size="11" fill="' + AXIS + '" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
+    s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 8) + '" font-size="' + env.fsSmall + '" fill="' + AXIS + '" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto" role="img" aria-label="税額差の推移">' + s + '</svg>' +
       '<p class="text-[11px] text-gray-500 mt-1"><span style="display:inline-block;width:10px;height:10px;border:1.5px solid ' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 贈与の全部が足し戻される年(枠のみ)　<span style="display:inline-block;width:10px;height:10px;background:' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 加算期間の外に出た贈与がある年 — ここから効果が伸びる</p>';
   }
@@ -210,7 +219,8 @@
     if (!box) return;
     var rows = res.rows.filter(function (r) { return !r.exhausted; });
     if (!rows.length) { box.innerHTML = ''; return; }
-    var W = 760, H = 320, padL = 70, padR = 16, padT = 30, padB = 44;
+    var env = chartEnv(box);
+    var W = 760, H = env.H, padL = env.padL, padR = 16, padT = 30, padB = env.padB;
     var innerW = W - padL - padR, innerH = H - padT - padB;
     var maxV = res.baseline;
     rows.forEach(function (r) { maxV = Math.max(maxV, r.total); });
@@ -218,24 +228,24 @@
     maxV *= 1.1; // 基準線のラベルぶん上に余白を取る
     var step = innerW / YEARS;
     var bw = Math.min(26, step * 0.62);
-    var s = gridLines('', maxV, padL, padT, innerW, innerH, W, padR);
+    var s = gridLines(env, maxV, padL, padT, innerW, innerH, W, padR);
     // 棒(贈与した場合の税の合計)
     rows.forEach(function (r) {
       var h = innerH * (r.total / maxV);
       var x = padL + step * (r.k - 1) + (step - bw) / 2;
       var y = padT + innerH - h;
       var tip = r.k + '年目(' + r.deathYear + ')　税の合計 ' + man(r.total) + '(贈与しない場合との差 ' + man(r.diff) + ')';
-      s += barPath(x, y, bw, h, PLUM, null, tip);
+      s += barPath(x, y, bw, h, PLUM, null, tip, 0, env.minH);
       if (r.k % 5 === 0 || r.k === 1) {
-        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 7).toFixed(1) + '" font-size="11" font-weight="bold" fill="' + INK + '" text-anchor="middle">' + fmt(r.total) + '</text>';
-        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (padT + innerH + 16) + '" font-size="11" fill="#5a6472" text-anchor="middle">' + r.k + '年</text>';
+        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - env.fs * 0.6 - 2).toFixed(1) + '" font-size="' + env.fs + '" font-weight="bold" fill="' + INK + '" text-anchor="middle">' + fmt(r.total) + '</text>';
+        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (padT + innerH + env.fs + 6) + '" font-size="' + env.fs + '" fill="#5a6472" text-anchor="middle">' + r.k + '年</text>';
       }
     });
     // 贈与しない場合の相続税(水平の点線)
     var by = padT + innerH - innerH * (res.baseline / maxV);
-    s += '<line x1="' + padL + '" y1="' + by.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + by.toFixed(1) + '" stroke="' + GOLD + '" stroke-width="1.5" stroke-dasharray="5 4"/>';
-    s += '<text x="' + (W - padR) + '" y="' + (by - 7).toFixed(1) + '" font-size="11.5" font-weight="bold" fill="' + GOLD + '" text-anchor="end">贈与しない場合の相続税 ' + fmt(res.baseline) + '万円</text>';
-    s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 6) + '" font-size="11" fill="' + AXIS + '" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
+    s += '<line x1="' + padL + '" y1="' + by.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + by.toFixed(1) + '" stroke="' + GOLD + '" stroke-width="' + (env.stroke < 2 ? 1.5 : 2) + '" stroke-dasharray="5 4"/>';
+    s += '<text x="' + (W - padR) + '" y="' + (by - env.fs * 0.6 - 2).toFixed(1) + '" font-size="' + (env.fs + 0.5) + '" font-weight="bold" fill="' + GOLD + '" text-anchor="end">贈与しない場合の相続税 ' + fmt(res.baseline) + '万円</text>';
+    s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 8) + '" font-size="' + env.fsSmall + '" fill="' + AXIS + '" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto" role="img" aria-label="税の合計の推移">' + s + '</svg>' +
       '<p class="text-[11px] text-gray-500 mt-1"><span style="display:inline-block;width:10px;height:10px;background:' + PLUM + ';border-radius:2px;vertical-align:-1px"></span> 贈与した場合の税の合計(贈与税の累計＋相続税)　<span style="color:' + GOLD + ';font-weight:bold">- - -</span> 贈与しない場合の相続税。点線との開きが、贈与で減った税額です。</p>';
   }
@@ -431,6 +441,12 @@
       });
     });
     updateChartTabs();
+    // 画面幅が変わったら描画し直す(スマホ⇔PC・画面回転)
+    var rszT = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(rszT);
+      rszT = setTimeout(function () { if (lastRes) renderChart(lastRes); }, 150);
+    });
     // PDF
     document.querySelectorAll('.js-pdf-btn').forEach(function (b) {
       b.addEventListener('click', function () { recalc(); window.print(); });
