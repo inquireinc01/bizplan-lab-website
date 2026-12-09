@@ -15,6 +15,9 @@
   var PLAN_KEY = 'bpl_annualgift_plan';
   var planMode = 'free';
   try { if (localStorage.getItem(PLAN_KEY) === 'pro') planMode = 'pro'; } catch (e) {}
+  // 無料版専用ページ(<body data-free-only="1">)では常に無料版として動かす
+  var FREE_ONLY = !!(document.body && document.body.getAttribute('data-free-only') === '1');
+  if (FREE_ONLY) planMode = 'free';
   function isPro() { return planMode === 'pro'; }
   function simYears() {
     if (!isPro()) return FREE_YEARS;
@@ -473,7 +476,7 @@
   }
 
   // ---- 再計算 ----
-  var KEY = 'bpl_annualgift_v1';
+  var KEY = (document.body && document.body.getAttribute('data-store-key')) || 'bpl_annualgift_v1';
   var REQUIRED = ['agAsset', 'agGift', 'agStartYear'];
 
   function persist() {

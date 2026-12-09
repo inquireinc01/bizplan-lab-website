@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<title>保険料贈与プランシミュレーター(無料版) | BizPlan Laboratory</title>
+<meta name="description" content="毎年の贈与を保険料に変える保険料贈与プランの税効果を試算。贈与税+相続税の合計がどれだけ減るかを年ごとに示し、暦年課税と相続時精算課税(有料版)の両方に対応します。" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="css/style.css?v=2026082953" />
+<style>
+/* グラフ表示の切替タブ */
+.ag-tab{font-size:12px;font-weight:bold;color:#5a6472;background:#fff;border:1.5px solid #c9ced6;border-radius:9999px;padding:6px 16px;cursor:pointer;transition:background .2s ease,color .2s ease,border-color .2s ease}
+.ag-tab:hover{border-color:#7a3b63;color:#7a3b63}
+.ag-tab.active{background:#7a3b63;border-color:#7a3b63;color:#fff}
+.ag-tab.ins-on{background:#a07518;border-color:#a07518;color:#fff}
+/* 有料版(PRO)機能のバッジとロック表示 */
+.pro-badge{display:inline-block;font-size:9px;font-weight:900;letter-spacing:.12em;color:#fff;background:#b98a2f;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+.pro-locked{opacity:.45;pointer-events:none;filter:grayscale(.4)}
+.pro-locked .form-input{background:#f1f3f6}
+/* 有料版/無料版の切替(トライアル用) */
+.ag-plan-btn{font-size:11.5px;font-weight:bold;color:#8a6516;background:#fff;border:1.5px solid #b98a2f;border-radius:9999px;padding:5px 14px;cursor:pointer;transition:background .2s ease,color .2s ease}
+.ag-plan-btn:hover{background:#faf3e3}
+.ag-plan-btn.is-pro{background:#b98a2f;color:#fff}
+/* PROの重要情報ボックス(手出しゼロの振り分け・贈与税ゼロの自動判定など) */
+.ag-pro-box{display:block;max-width:760px;margin:10px auto 0;padding:10px 16px;background:#fbf7ec;border:1.5px solid #d8c08a;border-radius:10px;font-size:12.5px;font-weight:bold;color:#53431c;text-align:left;line-height:1.9}
+.ag-pro-box b{color:#8a6516}
+</style>
+</head>
+<body class="bg-white text-[#2b2f36]" data-free-only="1" data-store-key="bpl_annualgift_free_v1">
+
+<!-- ===== グローバルヘッダー ===== -->
+<header id="site-header" class="sticky top-0 z-50 bg-white border-b border-gray-100">
+  <div class="max-w-7xl mx-auto px-5 sm:px-8">
+    <div class="header-row flex items-center justify-between gap-4 min-h-20 py-2">
+      <a href="index.html" class="flex items-center shrink-0">
+        <img src="images/logo-horizontal.png?v=20260722c" alt="TK&amp;Company Inc. feat. BizPlanLaboratory" class="h-10 sm:h-12 w-auto" />
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-2.5 ml-auto">
+        <div class="mega-item">
+          <button type="button" class="mega-trigger active" data-mega="sim">
+            <span class="mega-trigger-label">生命保険ツール</span>
+            <svg class="chevron" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="mega-panel">
+      <a href="stock-valuation.html" class="mega-panel-item"><span class="mega-num">1</span>自社株×生命保険</a>
+      <a href="future-liability.html" class="mega-panel-item"><span class="mega-num">2</span>将来負債×生命保険</a>
+      <a href="treasury-stock.html" class="mega-panel-item"><span class="mega-num">3</span>金庫株×生命保険</a>
+      <a href="retirement-benefit.html" class="mega-panel-item"><span class="mega-num">4</span>退職金×生命保険</a>
+      <a href="tax-exemption.html" class="mega-panel-item"><span class="mega-num">5</span>非課税×生命保険</a>
+      <a href="premium-funding.html" class="mega-panel-item"><span class="mega-num teal">6</span>原資創出モデル</a>
+      <a href="reduced-new-contract.html" class="mega-panel-item"><span class="mega-num teal">7</span>減額充当モデル</a>
+          </div>
+        </div>
+
+        <div class="mega-item">
+          <button type="button" class="mega-trigger" data-mega="ds">
+            <span class="mega-trigger-label">ディスカッションシート</span>
+            <svg class="chevron" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="mega-panel">
+      <a href="medical-ds.html" class="mega-panel-item"><span class="mega-num ds">8</span>医療法人×DS</a>
+      <a href="religious-ds.html" class="mega-panel-item"><span class="mega-num ds">9</span>宗教法人×DS</a>
+      <a href="venture-ds.html" class="mega-panel-item"><span class="mega-num ds">10</span>ベンチャー企業×DS</a>
+      <a href="asset-management-ds.html" class="mega-panel-item"><span class="mega-num ds">11</span>資産管理会社×DS</a>
+      <a href="deficit-company-ds.html" class="mega-panel-item"><span class="mega-num ds">12</span>赤字会社×DS</a>
+      <a href="holdings-ds.html" class="mega-panel-item"><span class="mega-num ds">13</span>ホールディングス×DS</a>
+          </div>
+        </div>
+      </nav>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <a href="portal.html" class="portal-link-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h6v6H4zM14 6h6v4h-6zM14 14h6v4h-6zM4 16h6v2H4z"/></svg>
+          <span class="portal-link-label">ポータルサイトへ</span>
+        </a>
+        <button type="button" id="menu-button" aria-expanded="false" class="site-menu-btn p-2 text-gray-800">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mobile-menu" class="hidden">
+    <nav class="flex flex-col gap-2 p-3">
+
+      <div class="mobile-accordion open">
+        <button type="button" class="mobile-accordion-trigger" data-accordion="sim">
+          <span class="mobile-accordion-trigger-label">生命保険ツール</span>
+          <svg class="chevron" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="mobile-accordion-panel">
+        <a href="stock-valuation.html" class="mobile-accordion-link"><span class="mega-num">1</span>自社株×生命保険</a>
+        <a href="future-liability.html" class="mobile-accordion-link"><span class="mega-num">2</span>将来負債×生命保険</a>
+        <a href="treasury-stock.html" class="mobile-accordion-link"><span class="mega-num">3</span>金庫株×生命保険</a>
+        <a href="retirement-benefit.html" class="mobile-accordion-link"><span class="mega-num">4</span>退職金×生命保険</a>
+        <a href="tax-exemption.html" class="mobile-accordion-link"><span class="mega-num">5</span>非課税×生命保険</a>
+        <a href="premium-funding.html" class="mobile-accordion-link"><span class="mega-num teal">6</span>原資創出モデル</a>
+        <a href="reduced-new-contract.html" class="mobile-accordion-link"><span class="mega-num teal">7</span>減額充当モデル</a>
+        </div>
+      </div>
+
+      <div class="mobile-accordion">
+        <button type="button" class="mobile-accordion-trigger" data-accordion="ds">
+          <span class="mobile-accordion-trigger-label">ディスカッションシート</span>
+          <svg class="chevron" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="mobile-accordion-panel">
+        <a href="medical-ds.html" class="mobile-accordion-link"><span class="mega-num ds">8</span>医療法人×DS</a>
+        <a href="religious-ds.html" class="mobile-accordion-link"><span class="mega-num ds">9</span>宗教法人×DS</a>
+        <a href="venture-ds.html" class="mobile-accordion-link"><span class="mega-num ds">10</span>ベンチャー企業×DS</a>
+        <a href="asset-management-ds.html" class="mobile-accordion-link"><span class="mega-num ds">11</span>資産管理会社×DS</a>
+        <a href="deficit-company-ds.html" class="mobile-accordion-link"><span class="mega-num ds">12</span>赤字会社×DS</a>
+        <a href="holdings-ds.html" class="mobile-accordion-link"><span class="mega-num ds">13</span>ホールディングス×DS</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+</header>
+
+
+<main>
+
+  <!-- ===== ページヒーロー ===== -->
+  <section class="hero-pattern relative py-1 sm:py-2">
+    <div class="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="text-white font-black text-xl sm:text-2xl flex items-center">保険料贈与プランシミュレーター<span class="text-sm font-bold opacity-80 ml-2 whitespace-nowrap">無料版</span><button type="button" class="hero-info-btn" aria-expanded="false">?</button></h1>
+        <p class="hero-io-badge font-brand-en font-black tracking-[0.15em]"><span class="io-glow-in">INPUT</span> <span class="io-sep">/</span> <span class="io-glow-out">OUTPUT</span></p>
+        <p class="hero-info-text hidden">毎年の贈与を続けると、相続財産が減るだけでなく、累進課税のため残りの財産にかかる相続税の「割合」も下がります。このツールは、贈与税と相続税の合計が贈与しない場合と比べてどれだけ減るかを、1年目から20年目まで年ごとに計算します。亡くなる前の贈与は相続財産に足し戻されるため(生前贈与加算・最長7年)、効果が大きく伸びるのは加算期間の外に出た分からです。</p>
+      </div>
+      <div class="hero-actions" data-backup-keys="bpl_annualgift_free_v1">
+        <span class="js-backup-msg hidden w-full text-right text-xs text-white font-bold"></span>
+        <a href="tools.html" class="hero-util-btn" title="ツール一覧へ">
+          <svg class="hero-util-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10.5L12 3l9 7.5M5 9.5V20a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V9.5"/></svg>
+          <span class="hero-util-label">トップ</span>
+        </a>
+        <button type="button" class="js-backup-load hero-util-btn" title="ファイルから読み込む">
+          <svg class="hero-util-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15V4m0 0L8 8m4-4l4 4M5 16v3a2 2 0 002 2h10a2 2 0 002-2v-3"/></svg>
+          <span class="hero-util-label">読込み</span>
+        </button>
+        <button type="button" class="js-backup-save hero-util-btn" title="ファイルに保存">
+          <svg class="hero-util-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 4h11l4 4v12a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 4v5h7V4M8 20v-6h8v6"/></svg>
+          <span class="hero-util-label">保存</span>
+        </button>
+        <button type="button" class="js-pdf-btn hero-util-btn" title="PDFに出力する">
+          <svg class="hero-util-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 4H7a2 2 0 01-2-2V6a2 2 0 012-2h7l5 5v9a2 2 0 01-2 2z"/></svg>
+          <span class="hero-util-label">PDF</span>
+        </button>
+        <button type="button" id="heroClearBtn" class="hero-util-btn hero-util-danger" title="全データクリア">
+          <svg class="hero-util-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 7h12M9 7V4h6v3m-8 0l1 13a2 2 0 002 2h4a2 2 0 002-2l1-13"/></svg>
+          <span class="hero-util-label">全データクリア</span>
+        </button>
+        <input type="file" class="js-backup-file hidden" accept=".txt,.json,text/plain,application/json" />
+      </div>
+    </div>
+  </section>
+
+  <section class="py-5 sm:py-7">
+    <div class="max-w-5xl mx-auto px-5 space-y-5">
+
+      <!-- ===== 結果(入力に連動して描き替わる) ===== -->
+      <div class="rb-main">
+        <p class="rb-headline-lead"><span id="agChartTitle">贈与を続けた年数ごとの「税の合計」</span><span class="help-tip" tabindex="0">?<span class="help-text">税額差＝贈与しない場合の相続税 −（贈与した場合の贈与税の累計＋相続税）。その年の年末に相続が発生したと仮定して計算します。亡くなる前の贈与(最長7年)は相続財産に足し戻されるため、効果が大きく伸びるのは加算期間の外に出た分からです。グラフは、贈与した場合の税の合計が、贈与しない場合の相続税(点線)からどれだけ下がっていくかを示します。</span></span></p>
+        <div id="agChart" class="mt-2"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+          <div class="rounded-lg bg-[#f4f7fa] border border-gray-200 px-4 py-3 text-center">
+            <p class="text-xs font-bold text-gray-500 mb-1" id="agStat10Label">10年続けた場合の税額差</p>
+            <p class="rb-headline-num" id="agStat10" style="font-size:1.6rem">-</p>
+          </div>
+          <div class="rounded-lg bg-[#f4f7fa] border border-gray-200 px-4 py-3 text-center" style="border-color:#7a3b63">
+            <p class="text-xs font-bold mb-1" style="color:#7a3b63" id="agStat20Label">20年続けた場合の税額差</p>
+            <p class="rb-headline-num" id="agStat20" style="font-size:1.6rem;color:#7a3b63">-</p>
+          </div>
+          <div class="rounded-lg bg-[#f4f7fa] border border-gray-200 px-4 py-3 text-center">
+            <p class="text-xs font-bold text-gray-500 mb-1">贈与しない場合の相続税<span class="help-tip" tabindex="0">?<span class="help-text">入力した相続財産に対して、子が納める相続税です。配偶者ありの場合は配偶者の税額軽減により配偶者の納税額を0とした一次相続のみの金額です。</span></span></p>
+            <p class="rb-headline-num" id="agStatBase" style="font-size:1.6rem">-</p>
+          </div>
+        </div>
+        <p id="agMsg" class="text-center text-sm font-bold mt-3" style="color:#0f2a4a"></p>
+        <p id="agInsMsg" class="text-center text-xs font-bold mt-1" style="color:#8a6516"></p>
+      </div>
+
+      <!-- ===== 入力 ===== -->
+      <div class="rb-card" data-clear-scope>
+        <div class="rb-card-head">
+          <h2 class="rb-card-title">相続財産と贈与の条件を入力</h2>
+          <button type="button" class="section-clear-btn text-xs font-normal text-gray-400 hover:text-[#0f2a4a] underline underline-offset-2 shrink-0 ml-2">データクリア</button>
+        </div>
+
+        <form id="agForm" onsubmit="return false">
+        <div class="rb-cols">
+          <div>
+            <div class="rb-field">
+              <label for="agAsset">相続財産(課税価格)<span class="rb-field-unit">万円</span><span class="help-tip" tabindex="0">?<span class="help-text">現金・預金を中心とした課税価格の合計額です。5億円なら50,000と入力します。</span></span></label>
+              <input type="text" inputmode="numeric" id="agAsset" class="form-input num-input" placeholder="入力例：50,000" />
+            </div>
+            <div class="rb-field">
+              <label for="agSpouse">配偶者の有無<span class="help-tip" tabindex="0">?<span class="help-text">配偶者ありの場合、配偶者は法定相続分(1/2)を取得し、配偶者の税額軽減で納める税額は0として計算します(一次相続のみ)。配偶者が取得した財産は、二次相続で改めて相続税の対象になります。</span></span></label>
+              <select id="agSpouse" class="form-input">
+                <option value="0">なし</option>
+                <option value="1">あり</option>
+              </select>
+            </div>
+            <div class="rb-field">
+              <label for="agChildren">子の人数<span class="rb-field-unit">人</span><span class="help-tip" tabindex="0">?<span class="help-text">贈与は子全員に同額ずつ行う前提です。</span></span></label>
+              <select id="agChildren" class="form-input">
+                <option value="1">1人</option>
+                <option value="2" selected>2人</option>
+                <option value="3">3人</option>
+                <option value="4">4人</option>
+                <option value="5">5人</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div class="rb-field">
+              <label for="agGift">年間の贈与額(1人あたり)<span class="rb-field-unit">万円/年</span><span class="help-tip" tabindex="0">?<span class="help-text">110万円を超える部分には贈与税(特例税率)がかかりますが、あえて110万円超を贈与したほうが合計の税負担が小さくなる場合があります。</span></span></label>
+              <input type="text" inputmode="numeric" id="agGift" class="form-input num-input" placeholder="入力例：310" />
+            </div>
+            <div class="rb-field" id="agGrandField">
+              <label for="agGrand">相続人でない人への贈与<span class="rb-field-unit">人</span><span class="help-tip" tabindex="0">?<span class="help-text">相続や遺贈で財産を取得しないお孫さんなどへの贈与は、生前贈与加算(足し戻し)の対象になりません(18歳以上で特例税率の前提)。ただし、社長が保険料を負担した死亡保険金をお孫さんが受け取る場合などは加算の対象になります。</span></span></label>
+              <select id="agGrand" class="form-input">
+                <option value="0" selected>0人</option>
+                <option value="1">1人</option>
+                <option value="2">2人</option>
+                <option value="3">3人</option>
+                <option value="4">4人</option>
+                <option value="5">5人</option>
+              </select>
+            </div>
+            <div class="rb-field">
+              <label for="agStartYear">贈与を始める年<span class="rb-field-unit">年</span><span class="help-tip" tabindex="0">?<span class="help-text">生前贈与加算は実際の暦年で判定します。相続が2026年末までは3年分、2027〜2030年は2024年1月1日以後の贈与すべて、2031年以後は7年分(3年より前の部分は子1人あたり合計100万円を控除)を足し戻します。</span></span></label>
+              <input type="text" inputmode="numeric" id="agStartYear" value="2026" class="form-input num-input" placeholder="入力例：2026" />
+            </div>
+            <div class="rb-field">
+              <label for="agBenefit">想定死亡保険金<span class="rb-field-unit">万円(任意)</span><span class="help-tip" tabindex="0">?<span class="help-text">贈与した資金を保険料として、子が契約者・受取人となって親に保険をかける前提です(保険料贈与プラン)。入力すると、死亡保険金から払込保険料の累計(年間贈与額×人数×年数)を差し引いた「保険差益」をあわせて表示します。受取時の一時所得課税は考慮しない概算です。</span></span></label>
+              <input type="text" inputmode="numeric" id="agBenefit" class="form-input num-input" placeholder="入力例：5,000" />
+            </div>
+          </div>
+        </div>
+        </form>
+
+        <div class="calc-logic">
+          <p class="calc-logic-title">計算ロジック</p>
+          <dl>
+            <dt>税額差</dt><dd><code>贈与しない場合の相続税 −（贈与税の累計 ＋ 相続税）</code></dd>
+            <dt>相続税</dt><dd><code>（残った財産 ＋ 生前贈与加算）で計算した子の税額 − 足し戻した年分の贈与税</code>(子1人ごとに、その子の相続税額が上限)</dd>
+            <dt>考え方</dt><dd>贈与で相続財産が減ると、累進課税のため残りの財産にかかる相続税の割合も下がります。年数を重ねるほど、また足し戻し(最長7年)の外に出た分から、効果が大きくなります。</dd>
+          </dl>
+        </div>
+      </div>
+
+      <!-- ===== 年ごとの一覧 ===== -->
+      <div class="rb-card">
+        <div class="rb-card-head">
+          <h2 class="rb-card-title">年ごとの一覧(<span id="agTableTitle">1〜20年</span>)</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm" style="min-width:640px">
+            <thead id="agTableHead"></thead>
+            <tbody id="agTableBody" class="divide-y divide-gray-100"></tbody>
+          </table>
+        </div>
+        <div class="mt-4 text-xs text-gray-500 leading-relaxed space-y-1">
+          <p class="font-bold text-gray-600">前提・ご注意</p>
+          <p>・現金・預金の贈与を前提とし、運用益・生活費・物価の変動は考えない概算です。毎年の贈与はその年の中で行い、相続はその年の年末に発生したと仮定しています。</p>
+          <p>・死亡保険金・死亡退職金の非課税枠、小規模宅地等の特例、配偶者の税額軽減以外の税額控除は考慮していません。</p>
+          <p>・配偶者ありの場合は一次相続のみの試算です(配偶者が取得した財産は二次相続で改めて相続税の対象になります)。二次相続まで含めた試算は、今後の有料プランで提供予定です。</p>
+          <p>・生前贈与加算の対象は、相続や遺贈で財産を取得する人への暦年贈与です。贈与税は18歳以上の子・孫への特例税率で計算しています。</p>
+          <p>・何年分もの贈与を先に約束すると「定期金に関する権利」の贈与とみなされるおそれがあります。贈与はその年ごとに決めることが大切です。</p>
+          <p>・本シミュレーションは、令和8年(2026年)12月時点で施行されている税制および一般的な税務の取扱いに基づき、一定の前提条件のもとで概算額を試算するものです。税制は今後の改正等により変更される場合があり、試算結果は実際の税額・金額と異なることがあります。当社は、試算結果の正確性・完全性を保証するものではなく、本シミュレーションは情報の提供を目的とするものであって、特定の商品のご案内・勧誘や、税務・法務に関する助言を行うものではありません。個別の取扱いおよび具体的な税務上のご判断については、必ず顧問税理士等の専門家または所轄の税務署にご確認ください。なお、本シミュレーションのご利用により生じたいかなる損害につきましても、当社は責任を負いかねます。</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<!-- ===== フッター ===== -->
+<footer class="bg-[#091a30] text-white py-10">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="mb-6 flex flex-wrap gap-3">
+      <a href="newsletter.html" class="inline-flex items-center px-6 py-2.5 rounded-full text-sm font-bold border-2 border-white/40 text-white hover:bg-white hover:text-[#0f2a4a] transition-colors">DailyBrief by TK&amp;Company 配信登録<span class="ml-1" style="color:#ffd23f">(無料期間中)</span></a>
+      <a href="feedback.html" class="inline-flex items-center px-6 py-2.5 rounded-full text-sm font-bold border-2 border-white/40 text-white hover:bg-white hover:text-[#0f2a4a] transition-colors">不具合報告・改善提案</a>
+    </div>
+    <div class="max-w-3xl space-y-3 mb-6">
+      <p class="text-xs text-gray-500 leading-relaxed">
+        各ツールの試算結果は、概算把握を目的とした簡易シミュレーションによる目安です。実際の税務・法務上の判断や各種申告書類の作成に用いる数値は、直近の公表データや会社の詳細な決算内容をもとに、税理士等の専門家が算定する必要があります。
+      </p>
+      <p class="text-xs text-gray-500 leading-relaxed">
+        ご入力いただいた会社名・氏名等の情報は、お客様のブラウザ内にのみ保存され、弊社が取得することはありません。
+      </p>
+    </div>
+    <p class="font-brand-en text-sm text-gray-400">&copy; 2026 TK&amp;Company Inc. All rights reserved.</p>
+  </div>
+</footer>
+
+
+<!-- ===== 印刷用シート(PDF出力) ===== -->
+<div class="print-sheet" id="printSheet">
+  <div class="print-page-cr">&copy; 2026 TK&amp;Company Inc. All Rights Reserved.</div>
+  <div class="print-head">
+    <h1 class="print-title">
+      <span class="print-ic">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 12v8H4v-8M2 7h20v5H2zM12 7v13M12 7s-2-5-5-5-3 5 5 5M12 7s2-5 5-5 3 5-5 5"/></svg>
+      </span>
+      保険料贈与プラン シミュレーション
+    </h1>
+    <div class="print-meta">作成日: <span id="pDate"></span></div>
+  </div>
+
+  <div class="print-sec">前提条件</div>
+  <table class="print-table">
+    <thead><tr><th class="lbl">項目</th><th>内容</th></tr></thead>
+    <tbody id="pInputsBody"></tbody>
+  </table>
+
+  <div class="print-sec">年ごとの一覧(その年の年末に相続が発生した場合・単位:万円)</div>
+  <table class="print-table">
+    <thead id="pTableHead"></thead>
+    <tbody id="pTableBody"></tbody>
+  </table>
+
+  <div class="print-keymsg">贈与で相続財産が減ると、累進課税のため残りの財産にかかる相続税の割合も下がります。足し戻し(最長7年)の外に出た分から、効果は年々大きくなります。</div>
+
+  <div class="print-foot">
+    <p>現金・預金の贈与を前提とした概算です。死亡保険金等の非課税枠・小規模宅地等の特例・配偶者の税額軽減以外の税額控除は考慮していません。配偶者ありの場合は一次相続のみの試算です。贈与はその年ごとに決めてください(定期金に関する権利とみなされるおそれがあるため)。</p>
+    <p>本シミュレーションは、令和8年(2026年)12月時点で施行されている税制および一般的な税務の取扱いに基づき、一定の前提条件のもとで概算額を試算するものです。税制は今後の改正等により変更される場合があり、試算結果は実際の税額・金額と異なることがあります。当社は、試算結果の正確性・完全性を保証するものではなく、本シミュレーションは情報の提供を目的とするものであって、特定の商品のご案内・勧誘や、税務・法務に関する助言を行うものではありません。個別の取扱いおよび具体的な税務上のご判断については、必ず顧問税理士等の専門家または所轄の税務署にご確認ください。なお、本シミュレーションのご利用により生じたいかなる損害につきましても、当社は責任を負いかねます。</p>
+    <p class="cr">&copy; 2026 TK&amp;Company Inc. All rights reserved.</p>
+  </div>
+</div>
+
+<script src="js/menu.js?v=20260803a"></script>
+<script src="js/number-format.js?v=20260826a"></script>
+<script src="js/data-backup.js?v=20260827a"></script>
+<script src="js/annual-gift.js?v=20261209n"></script>
+</body>
+</html>
