@@ -412,12 +412,16 @@
     res.gift = p.gift;
     res.benefit = p.benefit;
 
-    var r10 = res.rows[9], r20 = res.rows[19], rLast = res.rows[res.rows.length - 1];
+    // 統計カードは選択した年数に追従(中間年と最終年)
+    var midYear = Math.max(1, Math.round(years / 2));
+    var rMid = res.rows[midYear - 1], rLast = res.rows[res.rows.length - 1];
     var setBig = function (id, r) {
       $(id).innerHTML = (r && !r.exhausted) ? fmt(r.diff) + '<span class="unit">万円</span>' : '—';
     };
-    setBig('agStat10', r10);
-    setBig('agStat20', r20);
+    if ($('agStat10Label')) $('agStat10Label').textContent = midYear + '年続けた場合の税額差';
+    if ($('agStat20Label')) $('agStat20Label').textContent = years + '年続けた場合の税額差';
+    setBig('agStat10', rMid);
+    setBig('agStat20', rLast);
     $('agStatBase').innerHTML = fmt(res.baseline) + '<span class="unit">万円</span>';
 
     if (rLast && !rLast.exhausted && rLast.diff > 0) {
