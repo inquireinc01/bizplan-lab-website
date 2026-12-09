@@ -1,0 +1,344 @@
+// ===== 暦年贈与シミュレーター(Opus.31 相続・事業承継シリーズ) =====
+// 毎年の暦年贈与を続けたとき、「贈与税+相続税」の合計が贈与しない場合と
+// 比べてどれだけ減るかを、1年目〜20年目まで年ごとに計算して示す。
+// 計算ロジックは法人エキスパートレター第32号で検算済み(単位:万円)。
+// 生前贈与加算は実際の暦年で判定する(経過措置対応):
+//   相続が2026年末まで: 3年分 / 2027〜2030年: 2024年1月1日以後の贈与すべて / 2031年以後: 7年分
+//   3年より前の延長部分は、子1人あたり合計100万円を控除して足し戻す。
+(function () {
+  'use strict';
+
+  var YEARS = 20; // 表示する年数(固定)
+
+  function $(id) { return document.getElementById(id); }
+  function nval(id) {
+    var el = $(id);
+    if (!el) return NaN;
+    var v = window.numClean ? window.numClean(el.value) : parseFloat(String(el.value || '').replace(/,/g, ''));
+    return v;
+  }
+  function fmt(v) {
+    var x = Math.round(v);
+    return window.numFmt ? window.numFmt(x) : String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function man(v) { return fmt(v) + '万円'; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  // ---- 贈与税(特例税率: 18歳以上の子・孫への贈与) ----
+  function giftTaxPerPerson(g) {
+    var x = g - 110;
+    if (x <= 0) return 0;
+    var r, c;
+    if (x <= 200) { r = 0.10; c = 0; }
+    else if (x <= 400) { r = 0.15; c = 10; }
+    else if (x <= 600) { r = 0.20; c = 30; }
+    else if (x <= 1000) { r = 0.30; c = 90; }
+    else if (x <= 1500) { r = 0.40; c = 190; }
+    else if (x <= 3000) { r = 0.45; c = 265; }
+    else if (x <= 4500) { r = 0.50; c = 415; }
+    else { r = 0.55; c = 640; }
+    return x * r - c;
+  }
+
+  // ---- 相続税の速算表(法定相続分の取得金額に対して) ----
+  function inhBracket(y) {
+    if (y <= 1000) return y * 0.10;
+    if (y <= 3000) return y * 0.15 - 50;
+    if (y <= 5000) return y * 0.20 - 200;
+    if (y <= 10000) return y * 0.30 - 700;
+    if (y <= 20000) return y * 0.40 - 1700;
+    if (y <= 30000) return y * 0.45 - 2700;
+    if (y <= 60000) return y * 0.50 - 4200;
+    return y * 0.55 - 7200;
+  }
+
+  // ---- 子が納める相続税(相続税法16条、配偶者は税額軽減で0・一次相続のみ) ----
+  function childrenInhTax(taxable, hasSpouse, children) {
+    var heirs = children + (hasSpouse ? 1 : 0);
+    var base = 3000 + 600 * heirs;
+    var y = Math.max(0, taxable - base);
+    if (y <= 0) return 0;
+    var total = 0;
+    if (hasSpouse) {
+      total += inhBracket(y / 2); // 配偶者の法定相続分1/2
+      for (var i = 0; i < children; i++) total += inhBracket(y / 2 / children);
+      return total * 0.5; // 子の取得割合1/2に対応する税額のみ納付
+    }
+    for (var j = 0; j < children; j++) total += inhBracket(y / children);
+    return total;
+  }
+
+  // ---- k年目の年末に相続が発生した場合の生前贈与加算の年数 ----
+  // 返り値: { total: 加算対象の年数, within3: うち直近3年, ext: 3年より前の延長部分 }
+  function addbackYears(k, startYear) {
+    var deathYear = startYear + k - 1;
+    var m3, mTot;
+    if (deathYear <= 2026) {
+      mTot = Math.min(k, 3); m3 = mTot;
+    } else if (deathYear <= 2030) {
+      var firstAdd = Math.max(startYear, 2024); // 2024年1月1日以後の贈与がすべて対象
+      mTot = Math.min(k, deathYear - firstAdd + 1);
+      m3 = Math.min(mTot, 3);
+    } else {
+      mTot = Math.min(k, 7); m3 = Math.min(k, 3);
+    }
+    return { total: mTot, within3: m3, ext: mTot - m3 };
+  }
+
+  // ---- 全体計算。rows[k-1]に各年の結果を入れる ----
+  function compute(p) {
+    var gTaxPer = giftTaxPerPerson(p.gift);
+    var recipients = p.children + p.grand;
+    var baseline = childrenInhTax(p.asset, p.spouse, p.children);
+    var rows = [];
+    for (var k = 1; k <= YEARS; k++) {
+      var outflow = p.gift * recipients * k;
+      if (outflow > p.asset) { rows.push({ k: k, exhausted: true }); continue; }
+      var remain = p.asset - outflow;
+      var ab = addbackYears(k, p.startYear);
+      var perChildAdd = p.gift * ab.within3 + Math.max(0, p.gift * ab.ext - (ab.ext > 0 ? 100 : 0));
+      var addTotal = perChildAdd * p.children;
+      var taxTotal = childrenInhTax(remain + addTotal, p.spouse, p.children);
+      var perChildTax = taxTotal / p.children;
+      var credit = Math.min(gTaxPer * ab.total, perChildTax); // 加算された年分の贈与税を控除(その子の相続税額が上限)
+      var inhTax = Math.max(0, perChildTax - credit) * p.children;
+      var giftCum = gTaxPer * recipients * k;
+      var total = inhTax + giftCum;
+      rows.push({
+        k: k, deathYear: p.startYear + k - 1, remain: remain, addback: addTotal,
+        inhTax: inhTax, giftCum: giftCum, total: total, diff: baseline - total
+      });
+    }
+    return { baseline: baseline, giftTaxPer: gTaxPer, recipients: recipients, rows: rows };
+  }
+
+  // ---- グラフ(税額差の推移・縦棒) ----
+  function renderChart(res) {
+    var box = $('agChart');
+    if (!box) return;
+    var rows = res.rows.filter(function (r) { return !r.exhausted; });
+    if (!rows.length) { box.innerHTML = ''; return; }
+    var W = 760, H = 320, padL = 70, padR = 16, padT = 30, padB = 44;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var maxV = 0;
+    rows.forEach(function (r) { maxV = Math.max(maxV, r.diff); });
+    if (maxV <= 0) maxV = 1;
+    var step = innerW / YEARS;
+    var bw = Math.min(26, step * 0.62);
+    var s = '';
+    // 目盛り(万円)
+    var ticks = 4;
+    for (var t = 0; t <= ticks; t++) {
+      var v = maxV / ticks * t;
+      var y = padT + innerH - innerH * (v / maxV);
+      s += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (t === 0 ? '#c9ced6' : '#eceff3') + '" stroke-width="1"/>';
+      s += '<text x="' + (padL - 8) + '" y="' + (y + 4).toFixed(1) + '" font-size="11" fill="#8a94a3" text-anchor="end">' + fmt(v) + '</text>';
+    }
+    // 棒(加算期間の外に出た年から色を濃くする)
+    rows.forEach(function (r, i) {
+      var ab = addbackYears(r.k, res.startYear);
+      var outside = r.k > ab.total; // 加算の外に出た贈与がある年
+      var h = innerH * (r.diff / maxV);
+      var x = padL + step * (r.k - 1) + (step - bw) / 2;
+      var y = padT + innerH - h;
+      s += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, h).toFixed(1) + '" rx="2" fill="' + (outside ? '#7a3b63' : '#c5a3b8') + '"/>';
+      if (r.k % 5 === 0 || r.k === 1) {
+        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" font-size="11" font-weight="bold" fill="#7a3b63" text-anchor="middle">' + fmt(r.diff) + '</text>';
+      }
+      if (r.k % 5 === 0 || r.k === 1) {
+        s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (padT + innerH + 16) + '" font-size="11" fill="#5a6472" text-anchor="middle">' + r.k + '年</text>';
+      }
+    });
+    s += '<text x="' + (padL + innerW / 2) + '" y="' + (H - 6) + '" font-size="11" fill="#8a94a3" text-anchor="middle">贈与を続けた年数(その年の年末に相続が発生した場合)</text>';
+    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto" role="img" aria-label="税額差の推移">' + s + '</svg>' +
+      '<p class="text-[11px] text-gray-500 mt-1">棒の色: <span style="color:#c5a3b8">■</span> 贈与の全部または一部が生前贈与加算で足し戻される年　<span style="color:#7a3b63">■</span> 加算期間の外に出た贈与がある年(効果の伸びが大きくなる)</p>';
+  }
+
+  // ---- 年次テーブル ----
+  function renderTable(res) {
+    var tb = $('agTableBody');
+    if (!tb) return;
+    var html = '';
+    res.rows.forEach(function (r) {
+      if (r.exhausted) {
+        html += '<tr class="text-gray-400"><td class="py-1.5 pr-2 text-right">' + r.k + '年</td><td colspan="6" class="py-1.5 text-center text-xs">贈与の累計が相続財産を上回るため計算対象外</td></tr>';
+        return;
+      }
+      html += '<tr>' +
+        '<td class="py-1.5 pr-2 text-right font-bold text-[#0f2a4a]">' + r.k + '年<span class="text-[10px] font-normal text-gray-400 ml-1">(' + r.deathYear + ')</span></td>' +
+        '<td class="py-1.5 px-2 text-right">' + fmt(r.remain) + '</td>' +
+        '<td class="py-1.5 px-2 text-right">' + fmt(r.addback) + '</td>' +
+        '<td class="py-1.5 px-2 text-right">' + fmt(r.inhTax) + '</td>' +
+        '<td class="py-1.5 px-2 text-right">' + fmt(r.giftCum) + '</td>' +
+        '<td class="py-1.5 px-2 text-right font-bold">' + fmt(r.total) + '</td>' +
+        '<td class="py-1.5 pl-2 text-right font-black" style="color:#7a3b63">' + fmt(r.diff) + '</td>' +
+      '</tr>';
+    });
+    tb.innerHTML = html;
+  }
+
+  // ---- 印刷シート ----
+  function fillPrint(p, res) {
+    var set = function (id, s) { var el = $(id); if (el) el.textContent = s; };
+    set('pDate', new Date().toLocaleDateString('ja-JP'));
+    var inp = $('pInputsBody');
+    if (inp) {
+      inp.innerHTML =
+        '<tr><td class="lbl">相続財産(課税価格)</td><td>' + man(p.asset) + '</td></tr>' +
+        '<tr><td class="lbl">家族構成</td><td>配偶者' + (p.spouse ? 'あり' : 'なし') + '・子' + p.children + '人' + (p.grand > 0 ? '・相続人でない受贈者' + p.grand + '人' : '') + '</td></tr>' +
+        '<tr><td class="lbl">年間贈与額(1人あたり)</td><td>' + man(p.gift) + '(贈与税 ' + man(res.giftTaxPer) + '/人・年)</td></tr>' +
+        '<tr><td class="lbl">贈与の開始年</td><td>' + p.startYear + '年(毎年' + p.recipientsLabel + 'へ贈与)</td></tr>' +
+        '<tr><td class="lbl">贈与しない場合の相続税</td><td>' + man(res.baseline) + '</td></tr>';
+    }
+    var tb = $('pTableBody');
+    if (tb) {
+      var html = '';
+      res.rows.forEach(function (r) {
+        if (r.exhausted) {
+          html += '<tr><td class="lbl">' + r.k + '年目</td><td colspan="6">贈与の累計が相続財産を上回るため計算対象外</td></tr>';
+          return;
+        }
+        html += '<tr><td class="lbl">' + r.k + '年目(' + r.deathYear + ')</td>' +
+          '<td>' + fmt(r.remain) + '</td><td>' + fmt(r.addback) + '</td><td>' + fmt(r.inhTax) + '</td>' +
+          '<td>' + fmt(r.giftCum) + '</td><td>' + fmt(r.total) + '</td><td><b>' + fmt(r.diff) + '</b></td></tr>';
+      });
+      tb.innerHTML = html;
+    }
+  }
+
+  // ---- 再計算 ----
+  var KEY = 'bpl_annualgift_v1';
+  var REQUIRED = ['agAsset', 'agGift', 'agStartYear'];
+
+  function persist() {
+    try {
+      var o = {};
+      document.querySelectorAll('#agForm input[id], #agForm select[id]').forEach(function (el) { o[el.id] = el.value; });
+      localStorage.setItem(KEY, JSON.stringify(o));
+    } catch (e) {}
+  }
+  function restore() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      document.querySelectorAll('#agForm input[id], #agForm select[id]').forEach(function (el) {
+        if (o[el.id] !== undefined && o[el.id] !== '') el.value = o[el.id];
+      });
+    } catch (e) {}
+  }
+
+  function recalc() {
+    // 未入力チェック(あと〇項目。該当欄を薄い赤で示す)
+    var blanks = 0;
+    REQUIRED.forEach(function (id) {
+      var el = $(id);
+      var blank = isNaN(nval(id));
+      el.classList.toggle('input-error', blank);
+      if (blank) blanks++;
+    });
+    var msg = $('agMsg');
+    var stats = ['agStat10', 'agStat20', 'agStatBase'];
+    if (blanks > 0) {
+      msg.textContent = 'あと' + blanks + '項目入力してください。';
+      msg.style.color = '#b43d3d';
+      $('agChart').innerHTML = '';
+      $('agTableBody').innerHTML = '';
+      stats.forEach(function (id) { $(id).textContent = '-'; });
+      persist();
+      return;
+    }
+    var p = {
+      asset: Math.min(Math.abs(nval('agAsset')), 9999999),
+      spouse: $('agSpouse').value === '1',
+      children: parseInt($('agChildren').value, 10),
+      grand: parseInt($('agGrand').value, 10),
+      gift: Math.min(Math.abs(nval('agGift')), 99999),
+      startYear: Math.min(Math.max(Math.round(nval('agStartYear')), 2024), 2100)
+    };
+    p.recipientsLabel = '子' + p.children + '人' + (p.grand > 0 ? '+相続人でない' + p.grand + '人' : '');
+    var res = compute(p);
+    res.startYear = p.startYear;
+
+    var r10 = res.rows[9], r20 = res.rows[19];
+    var setBig = function (id, r) {
+      $(id).innerHTML = (r && !r.exhausted) ? fmt(r.diff) + '<span class="unit">万円</span>' : '—';
+    };
+    setBig('agStat10', r10);
+    setBig('agStat20', r20);
+    $('agStatBase').innerHTML = fmt(res.baseline) + '<span class="unit">万円</span>';
+
+    if (r20 && !r20.exhausted && r20.diff > 0) {
+      msg.textContent = '毎年' + fmt(p.gift) + '万円 × ' + res.recipients + '人の贈与を20年続けると、贈与税と相続税の合計は ' + man(r20.diff) + ' 少なくなります。';
+      msg.style.color = '#0f2a4a';
+    } else {
+      msg.textContent = '';
+    }
+    renderChart(res);
+    renderTable(res);
+    fillPrint(p, res);
+    persist();
+  }
+
+  // ---- 検算(コンソール用。第32号の値と一致するか) ----
+  window.__agTest = function () {
+    var cases = [
+      { p: { asset: 50000, spouse: false, children: 2, grand: 0, gift: 110, startYear: 2031 }, k: 10, want: 387 },
+      { p: { asset: 50000, spouse: false, children: 2, grand: 0, gift: 110, startYear: 2031 }, k: 20, want: 1377 },
+      { p: { asset: 50000, spouse: false, children: 2, grand: 0, gift: 310, startYear: 2031 }, k: 10, want: 807 },
+      { p: { asset: 50000, spouse: false, children: 2, grand: 0, gift: 310, startYear: 2031 }, k: 20, want: 3074 },
+      { p: { asset: 50000, spouse: false, children: 2, grand: 0, gift: 710, startYear: 2031 }, k: 10, want: 1467 },
+      { p: { asset: 50000, spouse: false, children: 2, grand: 0, gift: 710, startYear: 2031 }, k: 20, want: 5414 }
+    ];
+    var out = [];
+    cases.forEach(function (c) {
+      var r = compute(c.p).rows[c.k - 1];
+      out.push({ gift: c.p.gift, k: c.k, got: Math.round(r.diff), want: c.want, ok: Math.round(r.diff) === c.want });
+    });
+    out.push({ check: 'baseline 5億/子2', got: Math.round(childrenInhTax(50000, false, 2)), want: 15210 });
+    out.push({ check: '5億/配偶者あり/子2', got: Math.round(childrenInhTax(50000, true, 2)), want: 6555 });
+    out.push({ check: '3億/子2', got: Math.round(childrenInhTax(30000, false, 2)), want: 6920 });
+    return out;
+  };
+
+  // ---- 配線 ----
+  document.addEventListener('DOMContentLoaded', function () {
+    restore();
+    var form = $('agForm');
+    if (!form) return;
+    form.addEventListener('change', recalc);
+
+    // カード単位の入力データクリア(2度押し確認はmenu.jsの共通関数)
+    document.querySelectorAll('[data-clear-scope]').forEach(function (card) {
+      var btn = card.querySelector('.section-clear-btn');
+      if (btn && window.armClearBtn) {
+        window.armClearBtn(btn, function () {
+          card.querySelectorAll('input.num-input').forEach(function (el) { el.value = ''; });
+          $('agSpouse').value = '0';
+          $('agChildren').value = '2';
+          $('agGrand').value = '0';
+          $('agStartYear').value = '2026';
+          recalc();
+        });
+      }
+    });
+    // ヒーローの全データクリア
+    var heroClear = $('heroClearBtn');
+    if (heroClear && window.armHeroClearBtn) {
+      window.armHeroClearBtn(heroClear, function () {
+        document.querySelectorAll('#agForm input.num-input').forEach(function (el) { el.value = ''; });
+        $('agSpouse').value = '0';
+        $('agChildren').value = '2';
+        $('agGrand').value = '0';
+        $('agStartYear').value = '2026';
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        recalc();
+      });
+    }
+    // PDF
+    document.querySelectorAll('.js-pdf-btn').forEach(function (b) {
+      b.addEventListener('click', function () { recalc(); window.print(); });
+    });
+    recalc();
+  });
+})();
